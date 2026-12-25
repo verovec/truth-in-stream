@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,14 +15,15 @@ import (
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/service"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
+	"github.com/verovec/truth-in-stream/backend/internal/source/officialstats"
 	"github.com/verovec/truth-in-stream/backend/internal/source/press"
-	"github.com/verovec/truth-in-stream/backend/internal/source/stats"
 	"github.com/verovec/truth-in-stream/backend/internal/source/voting"
 	"github.com/verovec/truth-in-stream/backend/internal/source/websearch"
+	"github.com/verovec/truth-in-stream/backend/internal/stats/eurostat"
 )
 
 // This is the end-to-end exercise the card requires: the REAL source adapters
-// (stats over an INSEE fixture, voting over an in-memory store, press and web
+// (stats over a Eurostat fixture, voting over an in-memory store, press and web
 // over a Brave fixture) wired into the service.Router exactly as the capstone
 // will wire them, driven across each claim type. It asserts the right adapter is
 // hit per type, that a statistic comes back as a full series (not a point) so the
@@ -64,11 +66,14 @@ func fixtureServer(t *testing.T, contentType string, body []byte) *httptest.Serv
 func newE2ERouter(t *testing.T) *service.Router {
 	t.Helper()
 
-	inseeSrv := fixtureServer(t, "application/xml", readTestdata(t, "stats", "insee_series.xml"))
+	eurostatSrv := fixtureServer(t, "text/csv", readTestdata(t, "officialstats", "eurostat_series.csv"))
 	braveSrv := fixtureServer(t, "application/json", readTestdata(t, "websearch", "brave_fr.json"))
 	pressSrv := fixtureServer(t, "application/json", readTestdata(t, "press", "brave_attribution_fr.json"))
 
-	statsPack := stats.New(stats.Config{INSEEBaseURL: inseeSrv.URL})
+	statsPack := officialstats.New(eurostat.New(eurostat.Config{BaseURL: eurostatSrv.URL}), slog.New(slog.DiscardHandler))
+	if err := statsPack.Refresh(t.Context()); err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
 
 	webPack, err := websearch.New(websearch.Config{APIKey: "test-token", BaseURL: braveSrv.URL})
 	if err != nil {
@@ -130,20 +135,17 @@ func TestRouterE2EAcrossClaimTypes(t *testing.T) {
 
 	t.Run("statistic returns a full series and round-trips", func(t *testing.T) {
 		out, err := router.Retrieve(t.Context(), "le chomage est a 7,3%", claimtype.Statistic,
-			map[string]string{stats.HintINSEEIDBANK: "001688526"})
+			map[string]string{source.HintIndicator: "taux de chômage", source.HintCountry: "France"})
 		if err != nil {
 			t.Fatalf("Retrieve: %v", err)
 		}
-		if len(out) != 1 {
-			t.Fatalf("want 1 stats evidence, got %d", len(out))
-		}
-		if out[0].ID.Kind != source.KindStatsINSEE {
-			t.Fatalf("statistic did not route to INSEE stats: %q", out[0].ID.Kind)
+		if len(out) < 2 || out[0].ID.Kind != source.KindStatsEurostat || out[1].ID.Kind != source.KindWebSearch {
+			t.Fatalf("statistic was not answered by the Eurostat stats, then the web: %+v", out)
 		}
 		// A series, not a point: the fixture carries several observations, so the
 		// rendered passage must hold more than one period for the verifier to spot a
 		// cherry-pick.
-		if strings.Count(out[0].Passage, "\n") < 2 {
+		if !strings.Contains(out[0].Passage, "\n2022 : ") || !strings.Contains(out[0].Passage, "\n2023 : ") {
 			t.Fatalf("stats passage is not a multi-period series: %q", out[0].Passage)
 		}
 		roundTrip(t, out)
@@ -193,18 +195,16 @@ func TestRouterE2EAcrossClaimTypes(t *testing.T) {
 		roundTrip(t, out)
 	})
 
-	t.Run("thin authoritative result broadens to web", func(t *testing.T) {
-		// A statistic with no series hint: the stats pack returns nothing (thin), so
-		// the router broadens to the open-web fallback rather than giving up.
+	t.Run("statistic without an indicator is answered by the web", func(t *testing.T) {
 		out, err := router.Retrieve(t.Context(), "le chomage augmente partout", claimtype.Statistic, nil)
 		if err != nil {
 			t.Fatalf("Retrieve: %v", err)
 		}
 		if len(out) == 0 {
-			t.Fatalf("thin statistic did not broaden to web")
+			t.Fatalf("the web did not answer the statistic")
 		}
 		if out[0].ID.Kind != source.KindWebSearch {
-			t.Fatalf("thin statistic fallback was not web evidence: %q", out[0].ID.Kind)
+			t.Fatalf("the statistic was not answered by the web: %q", out[0].ID.Kind)
 		}
 		roundTrip(t, out)
 	})

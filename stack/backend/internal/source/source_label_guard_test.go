@@ -15,7 +15,7 @@ import (
 // the other: a renamed kind would build an evidence id the domain mapping no
 // longer recognizes, dropping the chip silently in production. KindStats is the
 // adapter-level family and is never minted into an evidence id (the per-provider
-// KindStatsINSEE / KindStatsEurostat are), so it is intentionally excluded.
+// KindStatsEurostat is), so it is intentionally excluded.
 func TestSourceLabelCoversEveryEvidenceKind(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -23,7 +23,6 @@ func TestSourceLabelCoversEveryEvidenceKind(t *testing.T) {
 		provenance string
 		want       string
 	}{
-		{source.KindStatsINSEE, "INSEE", domain.SourceLabelINSEE},
 		{source.KindStatsEurostat, "Eurostat", domain.SourceLabelEurostat},
 		{source.KindWebSearch, "lemonde.fr", domain.SourceLabelWeb},
 		{source.KindVotingRecord, "Assemblee nationale (scrutin)", domain.SourceLabelAssemblee},

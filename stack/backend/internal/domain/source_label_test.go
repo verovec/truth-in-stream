@@ -47,15 +47,6 @@ func TestWinningSourceLabel(t *testing.T) {
 			wantURL:   "https://parl.fr/9",
 		},
 		{
-			name: "INSEE statistic",
-			matches: []SegmentMatch{{
-				EvidenceID: "insee:CHOM:0",
-				Sources:    []Source{{Title: "INSEE", URL: "https://insee.fr/x"}},
-			}},
-			wantLabel: SourceLabelINSEE,
-			wantURL:   "https://insee.fr/x",
-		},
-		{
 			name: "Eurostat statistic",
 			matches: []SegmentMatch{{
 				EvidenceID: "eurostat:nama:0",
@@ -115,7 +106,7 @@ func TestWinningSourceLabel(t *testing.T) {
 			name: "a match with no evidence id carries no label",
 			matches: []SegmentMatch{{
 				Kind:    MatchKindEvidence,
-				Sources: []Source{{Title: "INSEE", URL: "https://insee.fr/x"}},
+				Sources: []Source{{Title: "Eurostat", URL: "https://ec.europa.eu/x"}},
 			}},
 			wantLabel: "",
 			wantURL:   "",
@@ -124,11 +115,11 @@ func TestWinningSourceLabel(t *testing.T) {
 			name: "the first labeled citation wins over a later one",
 			matches: []SegmentMatch{
 				{Kind: MatchKindClaim, EvidenceID: "claim:abc:0"},
-				{EvidenceID: "insee:CHOM:0", Sources: []Source{{Title: "INSEE", URL: "https://insee.fr/x"}}},
-				{EvidenceID: "eurostat:nama:0", Sources: []Source{{Title: "Eurostat", URL: "https://ec.europa.eu/x"}}},
+				{EvidenceID: "eurostat:CHOM:0", Sources: []Source{{Title: "Eurostat", URL: "https://ec.europa.eu/x"}}},
+				{EvidenceID: "websearch:lemonde.fr:0", Sources: []Source{{Title: "lemonde.fr", URL: "https://lemonde.fr/x"}}},
 			},
-			wantLabel: SourceLabelINSEE,
-			wantURL:   "https://insee.fr/x",
+			wantLabel: SourceLabelEurostat,
+			wantURL:   "https://ec.europa.eu/x",
 		},
 	}
 

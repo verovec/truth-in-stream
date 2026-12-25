@@ -47,7 +47,7 @@ func RenderFrench(d domain.Datapoint) string {
 	b.WriteString(period)
 
 	b.WriteString(" : ")
-	b.WriteString(formatFigure(d.Figure))
+	b.WriteString(FormatFigure(d.Figure))
 	if d.Unit == "%" {
 		b.WriteString(" %")
 	} else {
@@ -109,12 +109,12 @@ func frenchQuarter(quarter int) string {
 	return strconv.Itoa(quarter) + "e trimestre"
 }
 
-// formatFigure renders a number in French convention: a regular space as the
+// FormatFigure renders a number in French convention: a regular space as the
 // thousands separator and a comma as the decimal separator. Integers render
 // without a fractional part. The fixed -1 precision in strconv keeps the
 // shortest exact representation, so 66.5 stays "66,5" and 326948 stays an
 // integer.
-func formatFigure(f float64) string {
+func FormatFigure(f float64) string {
 	s := strconv.FormatFloat(f, 'f', -1, 64)
 
 	neg := strings.HasPrefix(s, "-")

@@ -163,7 +163,7 @@ export function VerifiedClaim({ claim }: { claim: LiveClaim }) {
 }
 
 // SourceLabelChip names the authoritative provider that backed the verdict
-// (INSEE, Wikipédia, Assemblée nationale, ...), the clean provenance a normal
+// (Eurostat, Wikipédia, Assemblée nationale, ...), the clean provenance a normal
 // viewer sees without the operator detail. It reads "Source : <provider>" so the
 // provenance is spelled out rather than left as a bare name; it links the
 // provider when a url is present and is otherwise a plain chip. It is rendered

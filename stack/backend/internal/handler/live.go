@@ -197,7 +197,7 @@ const claimResultType = "claim_result"
 // DEBUG_FACT_CHECK is on (see toClaimResultFrame).
 //
 // SourceLabel is the French publisher label of the verdict's winning citation
-// (Assemblée nationale, INSEE, Wikipédia, ...), distinct from Source (which tags
+// (Assemblée nationale, Eurostat, Wikipédia, ...), distinct from Source (which tags
 // the verdict's curated|verified origin). SourceURL is that citation's canonical
 // link, so the chip links the source. Both are omitted for a knowledge-only or
 // curated-borrow verdict that names no provider, so the chip is then absent

@@ -80,7 +80,7 @@ routes to are each independently keyed and each independently optional:
 |---|---|---|
 | Web search (open-ended fallback) | `WEBSEARCH_API_KEY` (Brave) | pack dropped with a boot warning; open-ended claims retrieve no evidence and stay unverified |
 | Press / attribution | `PRESS_API_KEY` (Brave) | pack dropped silently; attribution claims fall through to web search |
-| Stats (INSEE/Eurostat) | none | always on |
+| Stats (Eurostat) | none | always on |
 | Voting records | none (reads the political store) | always on |
 
 A key that is set but paired with malformed tuning (a bad `WEBSEARCH_TIMEOUT` or

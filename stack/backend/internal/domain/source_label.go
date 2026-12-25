@@ -10,7 +10,6 @@ const (
 	SourceLabelAssemblee = "Assemblée nationale"
 	SourceLabelSenat     = "Sénat"
 	SourceLabelParlement = "Parlement"
-	SourceLabelINSEE     = "INSEE"
 	SourceLabelEurostat  = "Eurostat"
 	SourceLabelWikipedia = "Wikipédia"
 	SourceLabelPresse    = "Presse"
@@ -24,7 +23,6 @@ const (
 // the domain layer (the lowest layer) does not depend on internal/source.
 const (
 	evidenceKindVoting      = "voting"
-	evidenceKindINSEE       = "insee"
 	evidenceKindEurostat    = "eurostat"
 	evidenceKindWebSearch   = "websearch"
 	evidenceKindAttribution = "attribution"
@@ -64,8 +62,6 @@ func sourceLabel(m SegmentMatch) string {
 	switch evidenceKind(m.EvidenceID) {
 	case evidenceKindVoting:
 		return parliamentaryLabel(provenanceName(m))
-	case evidenceKindINSEE:
-		return SourceLabelINSEE
 	case evidenceKindEurostat:
 		return SourceLabelEurostat
 	case evidenceKindWebSearch:
@@ -114,8 +110,8 @@ func provenanceName(m SegmentMatch) string {
 
 // evidenceKind returns the kind prefix of an evidence id (the text before the
 // first separator), or "" when the id is empty or has no separator. It does not
-// validate the kind, so it works for both the source-pack kinds (voting, insee,
-// ...) and the domain MatchKind ids (claim, evidence).
+// validate the kind, so it works for both the source-pack kinds (voting,
+// eurostat, ...) and the domain MatchKind ids (claim, evidence).
 func evidenceKind(id string) string {
 	if i := strings.IndexByte(id, ':'); i >= 0 {
 		return id[:i]

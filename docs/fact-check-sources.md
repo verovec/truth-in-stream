@@ -4,8 +4,8 @@ This document explains where the fact-checker gets its evidence and how each
 source produces a verdict. It also covers what the user sees today vs. what a
 "show the source" / debug-mode feature would add.
 
-> **Two kinds of "source" on this page.** *Query-time* sources are read live when a claim is checked
-> (INSEE/Eurostat live stats, the `voting_records` lookup, Brave web/press search, and the LLM
+> **Two kinds of "source" on this page.** *Query-time* sources are read when a claim is checked
+> (the Eurostat figures kept in memory, the `voting_records` lookup, Brave web/press search, and the LLM
 > verifier itself). *Ingested* sources are the connector fleet that fills the evidence corpora ahead
 > of time; those are the ones in the inventory below. "Google" is both an optional LLM provider
 > (Gemini) **and** the origin of the Google Fact Check Tools API (`factcheck` connector) - the two
@@ -25,7 +25,7 @@ crons are also overridable per environment via `SCHEDULE_<SOURCE>_ENABLED` / `SC
 | Source | Access method | Cadence | Producer -> queue -> worker | Sink | Secret | Licence |
 |--------|---------------|---------|-----------------------------|------|--------|---------|
 | `wikipedia` | MediaWiki Action API category crawl (gated) | 03:00 | `wikicrawl` -> `crawl.chunks` -> `crawlworker` | `evidence_chunks` | `CHECKWORTHY_API_KEY` (gate) | CC BY-SA 4.0 (Wikipedia) |
-| `stats` | INSEE BDM SDMX + Eurostat JSON-Stat + interior CSV | host-only | `statsingest` -> `embedding.jobs` -> `embedworker` | `evidence_chunks` | none | Etalab LO 2.0 / CC BY 4.0 |
+| `stats` | INSEE BDM SDMX + Eurostat SDMX-CSV + interior CSV | host-only | `statsingest` -> `embedding.jobs` -> `embedworker` | `evidence_chunks` | none | Etalab LO 2.0 / CC BY 4.0 |
 | `sdmx` | SDMX 2.1 REST (ECB, OECD, expanded Eurostat) | host-only | `sdmxcrawl` -> `embedding.jobs` -> `embedworker` | `evidence_chunks` | none | CC BY 4.0 (Eurostat/OECD), ESCB reuse (ECB) |
 | `ods` | OpenDataSoft Explore v2.1 (DREES/DARES/URSSAF) + SSMSI CSV | host-only | `odsingest` -> `embedding.jobs` -> `embedworker` | `evidence_chunks` | none | Etalab LO 2.0 |
 | `factcheck` | Google Fact Check Tools API (`claims:search`) | 04:00 | `factcheckcrawl` -> `factcheck.claims` -> `factcheckworker` | `political_claims` | `FACTCHECK_API_KEY` | per-record ClaimReview `sdLicense` |
@@ -87,10 +87,10 @@ Classify the claim's TYPE    -- statistic? voting record? quote? causal?
   v
 ROUTE to the right source    -- pick the authoritative source for that type
   |
-  |- Statistic         -> INSEE / Eurostat (live API)
+  |- Statistic/compare -> Eurostat (in memory) + Web search (Brave)
   |- Voting record     -> voting_records table (Assemblee / Senat)
   |- Attribution/quote -> Press search (Brave)
-  |- Causal/compare/?  -> Web search (Brave)
+  |- Causal/?          -> Web search (Brave)
   |- (thin results)    -> Web search fallback
   |
   v
@@ -165,21 +165,35 @@ similarity guess.
 
 ---
 
-## 3. INSEE fact-check (French statistics)
+## 3. Eurostat fact-check (official statistics)
 
-**What it answers:** French economic/demographic statistics ("unemployment was X%").
+**What it answers:** economic/demographic statistics of France, ten other countries
+and the EU ("unemployment was X%", "it is lower than in Germany").
 
-- **Where the data comes from:** the **live** INSEE BDM SDMX API
-  (`bdm.insee.fr/series/sdmx/data/SERIES_BDM`, keyless). **No database** — it is
-  queried at check time.
-- **Retrieval:** `internal/source/stats/insee.go` does an HTTP GET for the
-  relevant series (IDBANK), parses SDMX-ML, and returns the time-series
-  observations. `evidence_id = insee:{IDBANK}:{index}`.
+- **Where the data comes from:** the keyless Eurostat SDMX 2.1 API. **No database**: the
+  server keeps the figures in memory and reads them again every day, so a claim never
+  waits for them.
+- **Retrieval:** `internal/source/officialstats` reads the figures since 1996 of each indicator of
+  `catalog.go`, with the client that the offline ingestion also uses
+  (`internal/stats/eurostat`). `evidence_id = eurostat:{dataset}/{key}:{index}`.
 - **Into the verdict:** the verifier sees the **whole series**, not just one
   number, so it can catch cherry-picking (e.g. quoting a peak out of context).
-- **Sibling source — Eurostat:** `internal/source/stats/eurostat.go` does the
-  same for EU-wide stats via the Eurostat JSON-Stat API. INSEE + Eurostat are
-  packed together and both serve the "statistic" claim type.
+- **How a claim reaches a series:** the call that classifies the claim
+  (`internal/claimtype`) also names the indicator that settles it and the country it
+  speaks of or compares France with, among those of `catalog.go` (unemployment, inflation,
+  growth, public debt, poverty, asylum applications, ...). The verifier gets the figures of
+  that country and of France; a second foreign country is left to the web. A claim about
+  anything narrower, such as "le chômage des seniors", gets none and is left to the web.
+- **Limits:** figures are yearly, and each passage names the last published year. Inflation is
+  the European harmonised index, sometimes higher than INSEE's. Provisional figures are not
+  marked as such. A causal claim ("the reform lowered unemployment") gets no official figure.
+  After a restart, claims are judged on the web alone until the first read finishes; a failed
+  read is tried again after five minutes, then less and less often, down to every hour.
+- **Adding an indicator:** add an entry to the catalog, which the classifier is offered at
+  once, and check it against the live API:
+  `TEST_EUROSTAT_LIVE=1 go test -run Live -v ./internal/source/officialstats/`. With
+  `TEST_CLASSIFIER_LIVE_MODEL=claude-haiku-4-5-20251001` and `ANTHROPIC_API_KEY`, the same
+  command checks that a model picks the right indicator, or none, for typical claims.
 
 ---
 
@@ -305,8 +319,9 @@ check time. The things named "Google" at *check* time:
 
 - **Gemini as LLM provider** (see section 4) — reads evidence, isn't a source.
 - **Web search**, which is **Brave Search**, not Google
-  (`internal/source/websearch/websearch.go`). It's the fallback for causal /
-  comparative / untyped claims and when a preferred source returns too little.
+  (`internal/source/websearch/websearch.go`). It answers causal and
+  untyped claims, runs next to the official series for statistic and comparative ones,
+  and is the fallback when a preferred source returns too little.
 - **Press/Attribution search**, also Brave
   (`internal/source/press/press.go`) — used to verify quotes ("X said Y").
 
@@ -668,7 +683,6 @@ encoded in the `evidence_id` prefix:
 
 ```
 voting:...      -> Assemblee nationale / Senat
-insee:...       -> INSEE
 eurostat:...    -> Eurostat
 ecb:...         -> Banque centrale européenne (BCE)
 oecd:...        -> OCDE
@@ -679,11 +693,11 @@ websearch:...   -> web
 
 ### The gap (this is the feature card)
 
-There is **no clean, human-readable "Source: INSEE" label** today, and there's no
+There is **no clean, human-readable "Source: Eurostat" label** today, and there's no
 single debug toggle for fact-check results. To get what you described:
 
 - **Normal mode — just the source.** Add a derived, human-readable source label
-  (e.g. *"Assemblee nationale"*, *"INSEE"*, *"Wikipedia"*) computed from the
+  (e.g. *"Assemblee nationale"*, *"Eurostat"*, *"Wikipedia"*) computed from the
   `evidence_id` kind of the winning citation, and render it on the verdict chip.
   Mostly a frontend mapping + a small backend helper; the data is already there.
 - **Debug mode — where the info comes from, in detail (shipped).** The

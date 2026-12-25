@@ -296,7 +296,7 @@ func TestSecondPassStrictEvidenceOnlyGate(t *testing.T) {
 
 	t.Run("political upgrade keeps a routed-evidence verdict over an uncited knowledge opinion", func(t *testing.T) {
 		t.Parallel()
-		evidence := []source.Evidence{srcEvidence(source.KindStatsINSEE, "insee", "un chiffre officiel")}
+		evidence := []source.Evidence{srcEvidence(source.KindStatsEurostat, "une_rt_a", "un chiffre officiel")}
 		orig := &VerifiedVerdict{
 			Verdict:    VerdictDisputed,
 			Basis:      BasisEvidence,

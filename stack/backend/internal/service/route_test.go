@@ -3,7 +3,8 @@ package service
 import (
 	"context"
 	"errors"
-	"strings"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -55,21 +56,21 @@ func TestRouterRoutesByClaimType(t *testing.T) {
 	tests := []struct {
 		name      string
 		claimType claimtype.Type
-		// wantKind is the adapter that must be hit; "" means none.
-		wantKind source.Kind
+		// wantKinds are the adapters that must be hit, and the only ones.
+		wantKinds []source.Kind
 	}{
-		{name: "statistic routes to stats", claimType: claimtype.Statistic, wantKind: source.KindStats},
-		{name: "voting routes to voting", claimType: claimtype.VotingRecord, wantKind: source.KindVotingRecord},
-		{name: "attribution routes to press", claimType: claimtype.Attribution, wantKind: source.KindAttribution},
-		{name: "causal routes to web", claimType: claimtype.Causal, wantKind: source.KindWebSearch},
-		{name: "comparative routes to web", claimType: claimtype.Comparative, wantKind: source.KindWebSearch},
+		{name: "statistic routes to stats and web", claimType: claimtype.Statistic, wantKinds: []source.Kind{source.KindStats, source.KindWebSearch}},
+		{name: "voting routes to voting", claimType: claimtype.VotingRecord, wantKinds: []source.Kind{source.KindVotingRecord}},
+		{name: "attribution routes to press", claimType: claimtype.Attribution, wantKinds: []source.Kind{source.KindAttribution}},
+		{name: "causal routes to web", claimType: claimtype.Causal, wantKinds: []source.Kind{source.KindWebSearch}},
+		{name: "comparative routes to stats and web", claimType: claimtype.Comparative, wantKinds: []source.Kind{source.KindStats, source.KindWebSearch}},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsINSEE, "S1", "serie")}}
+			stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsEurostat, "S1", "serie")}}
 			voting := &fakeRetriever{kind: source.KindVotingRecord, evidence: []source.Evidence{ev(source.KindVotingRecord, "V1", "a vote pour")}}
 			press := &fakeRetriever{kind: source.KindAttribution, evidence: []source.Evidence{ev(source.KindAttribution, "lemonde.fr", "a declare")}}
 			web := &fakeRetriever{kind: source.KindWebSearch, evidence: []source.Evidence{ev(source.KindWebSearch, "wikipedia.fr", "contexte")}}
@@ -90,49 +91,27 @@ func TestRouterRoutesByClaimType(t *testing.T) {
 				source.KindAttribution:  len(press.calls),
 				source.KindWebSearch:    len(web.calls),
 			}
-			if byKind[tc.wantKind] == 0 {
-				t.Fatalf("claim type %q did not hit adapter %q (calls: %v)", tc.claimType, tc.wantKind, byKind)
-			}
-			// The primary adapter answered, so the web fallback must not have fired
-			// unless web is itself the primary adapter.
-			if tc.wantKind != source.KindWebSearch && len(web.calls) != 0 {
-				t.Fatalf("web fallback fired despite a non-thin primary result (web calls: %d)", len(web.calls))
+			for kind, calls := range byKind {
+				if (calls > 0) != slices.Contains(tc.wantKinds, kind) {
+					t.Errorf("claim type %q hit adapter %q %d times, want only %q hit", tc.claimType, kind, calls, tc.wantKinds)
+				}
 			}
 		})
 	}
 }
 
-func TestRouterStatisticReturnsSeriesNotPoint(t *testing.T) {
+func TestRouterPassesHintsToTheStatisticSource(t *testing.T) {
 	t.Parallel()
-
-	// The stats adapter renders a whole series into one passage; the router must
-	// surface it verbatim so the verifier can see adjacent periods and flag a
-	// cherry-pick. A single point would defeat that.
-	series := "2021: 7.4%\n2022: 7.3%\n2023: 7.1%\n2024: 7.5%"
-	stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsINSEE, "CHOMAGE-T", series)}}
+	stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsEurostat, "CHOMAGE-T", "2024 : 7,4")}}
 	web := &fakeRetriever{kind: source.KindWebSearch}
-
 	r := newRouterT(t, []source.Retriever{stats, web}, RouterConfig{MinResults: 1})
 
-	out, err := r.Retrieve(t.Context(), "le chomage est a 7,5%", claimtype.Statistic, map[string]string{"insee_idbank": "CHOMAGE-T"})
-	if err != nil {
+	hints := map[string]string{source.HintIndicator: "taux de chômage"}
+	if _, err := r.Retrieve(t.Context(), "le chomage est a 7,5%", claimtype.Statistic, hints); err != nil {
 		t.Fatalf("Retrieve: %v", err)
 	}
-	if len(out) != 1 {
-		t.Fatalf("got %d evidence, want 1", len(out))
-	}
-	if !strings.Contains(out[0].Passage, "2021") || !strings.Contains(out[0].Passage, "2024") {
-		t.Fatalf("statistic passage is not a full series: %q", out[0].Passage)
-	}
-	// Hints must reach the stats adapter so it can select the series.
-	if len(stats.calls) != 1 {
-		t.Fatalf("stats adapter calls = %d, want 1", len(stats.calls))
-	}
-	if got := stats.calls[0].Hints["insee_idbank"]; got != "CHOMAGE-T" {
-		t.Fatalf("stats query missing idbank hint, got %q", got)
-	}
-	if len(web.calls) != 0 {
-		t.Fatalf("web fallback fired on a non-thin statistic result")
+	if len(stats.calls) != 1 || !maps.Equal(stats.calls[0].Hints, hints) {
+		t.Errorf("stats calls = %+v, want one with the hints %v", stats.calls, hints)
 	}
 }
 
@@ -145,11 +124,11 @@ func TestRouterFallsBackToWebOnThinResults(t *testing.T) {
 	}{
 		{
 			name:    "empty primary broadens to web",
-			primary: &fakeRetriever{kind: source.KindStats},
+			primary: &fakeRetriever{kind: source.KindVotingRecord},
 		},
 		{
 			name:    "errored primary broadens to web",
-			primary: &fakeRetriever{kind: source.KindStats, err: errors.New("insee down")},
+			primary: &fakeRetriever{kind: source.KindVotingRecord, err: errors.New("voting store down")},
 		},
 	}
 
@@ -160,7 +139,7 @@ func TestRouterFallsBackToWebOnThinResults(t *testing.T) {
 			web := &fakeRetriever{kind: source.KindWebSearch, evidence: []source.Evidence{ev(source.KindWebSearch, "insee.fr", "contexte web")}}
 			r := newRouterT(t, []source.Retriever{tc.primary, web}, RouterConfig{MinResults: 1})
 
-			out, err := r.Retrieve(t.Context(), "le chomage baisse", claimtype.Statistic, nil)
+			out, err := r.Retrieve(t.Context(), "X a vote pour", claimtype.VotingRecord, nil)
 			if err != nil {
 				t.Fatalf("Retrieve: %v", err)
 			}
@@ -171,7 +150,7 @@ func TestRouterFallsBackToWebOnThinResults(t *testing.T) {
 				t.Fatalf("thin primary did not broaden to a web result: %+v", out)
 			}
 			// The atomic claim text is the web query.
-			if web.calls[0].Text != "le chomage baisse" {
+			if web.calls[0].Text != "X a vote pour" {
 				t.Fatalf("web query = %q, want the claim text", web.calls[0].Text)
 			}
 		})
@@ -188,13 +167,13 @@ func TestRouterTotalFailureSurfacesError(t *testing.T) {
 		retrievers func() []source.Retriever
 	}{
 		{
-			// A statistic whose stats adapter AND the web fallback both err: the
+			// A statistic whose stats and web adapters both err: the
 			// claim retrieves nothing and the failure must surface, not vanish.
 			name:      "stats and web both fail",
 			claimType: claimtype.Statistic,
 			retrievers: func() []source.Retriever {
 				return []source.Retriever{
-					&fakeRetriever{kind: source.KindStats, err: errors.New("insee down")},
+					&fakeRetriever{kind: source.KindStats, err: errors.New("eurostat down")},
 					&fakeRetriever{kind: source.KindWebSearch, err: errors.New("brave down")},
 				}
 			},
@@ -246,7 +225,7 @@ func TestRouterEmptyResultIsNotAnError(t *testing.T) {
 		t.Fatalf("got %d evidence, want 0", len(out))
 	}
 	if len(web.calls) != 1 {
-		t.Fatalf("web fallback should still run on a clean-but-empty primary (calls: %d)", len(web.calls))
+		t.Fatalf("the web should still answer a statistic without a figure (calls: %d)", len(web.calls))
 	}
 }
 
@@ -257,7 +236,7 @@ func TestRouterNonVerifiableTypeRetrievesNothing(t *testing.T) {
 		t.Run(string(ct), func(t *testing.T) {
 			t.Parallel()
 
-			stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsINSEE, "S", "x")}}
+			stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsEurostat, "S", "x")}}
 			web := &fakeRetriever{kind: source.KindWebSearch, evidence: []source.Evidence{ev(source.KindWebSearch, "h", "y")}}
 			r := newRouterT(t, []source.Retriever{stats, web}, RouterConfig{MinResults: 1})
 
@@ -278,12 +257,12 @@ func TestRouterNonVerifiableTypeRetrievesNothing(t *testing.T) {
 func TestRouterEvidenceIDsRoundTripIntoVerifier(t *testing.T) {
 	t.Parallel()
 
-	statID := source.NewEvidenceID(source.KindStatsINSEE, "CHOMAGE-T", 0)
-	stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{{ID: statID, Passage: "serie", Source: source.Source{Name: "INSEE"}}}}
+	statID := source.NewEvidenceID(source.KindStatsEurostat, "CHOMAGE-T", 0)
+	stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{{ID: statID, Passage: "serie", Source: source.Source{Name: "Eurostat"}}}}
 	web := &fakeRetriever{kind: source.KindWebSearch}
 	r := newRouterT(t, []source.Retriever{stats, web}, RouterConfig{MinResults: 1})
 
-	out, err := r.Retrieve(t.Context(), "le chomage est a 7,5%", claimtype.Statistic, map[string]string{"insee_idbank": "CHOMAGE-T"})
+	out, err := r.Retrieve(t.Context(), "le chomage est a 7,5%", claimtype.Statistic, map[string]string{source.HintIndicator: "taux de chômage"})
 	if err != nil {
 		t.Fatalf("Retrieve: %v", err)
 	}
@@ -381,14 +360,14 @@ func TestRouterWithoutWebPackDegrades(t *testing.T) {
 	t.Run("routed claim still resolves from a keyless pack", func(t *testing.T) {
 		t.Parallel()
 
-		stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsINSEE, "S1", "serie")}}
+		stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsEurostat, "S1", "serie")}}
 		r := newRouterT(t, []source.Retriever{stats}, RouterConfig{MinResults: 1})
 
 		out, err := r.Retrieve(t.Context(), "le chomage baisse", claimtype.Statistic, nil)
 		if err != nil {
 			t.Fatalf("Retrieve: %v", err)
 		}
-		if len(out) != 1 || out[0].ID.Kind != source.KindStatsINSEE {
+		if len(out) != 1 || out[0].ID.Kind != source.KindStatsEurostat {
 			t.Fatalf("stats claim did not resolve from the keyless pack: %+v", out)
 		}
 	})
@@ -414,7 +393,7 @@ func TestRouterWithoutWebPackDegrades(t *testing.T) {
 	t.Run("thin preferred result stands with nothing to broaden to", func(t *testing.T) {
 		t.Parallel()
 
-		stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsINSEE, "S1", "serie")}}
+		stats := &fakeRetriever{kind: source.KindStats, evidence: []source.Evidence{ev(source.KindStatsEurostat, "S1", "serie")}}
 		r := newRouterT(t, []source.Retriever{stats}, RouterConfig{MinResults: 5})
 
 		out, err := r.Retrieve(t.Context(), "le chomage baisse", claimtype.Statistic, nil)
@@ -429,7 +408,7 @@ func TestRouterWithoutWebPackDegrades(t *testing.T) {
 	t.Run("failed preferred pack still surfaces a total failure", func(t *testing.T) {
 		t.Parallel()
 
-		stats := &fakeRetriever{kind: source.KindStats, err: errors.New("insee down")}
+		stats := &fakeRetriever{kind: source.KindStats, err: errors.New("eurostat down")}
 		r := newRouterT(t, []source.Retriever{stats}, RouterConfig{MinResults: 1})
 
 		if _, err := r.Retrieve(t.Context(), "le chomage baisse", claimtype.Statistic, nil); err == nil {

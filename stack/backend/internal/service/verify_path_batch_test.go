@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/verovec/truth-in-stream/backend/internal/claimtype"
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
 )
@@ -232,15 +233,17 @@ func TestAnalyzeTextVerifierError(t *testing.T) {
 // batch result (the same two-axis output the live path produces).
 func TestAnalyzeTextPoliticalTwoAxis(t *testing.T) {
 	t.Parallel()
-	text := "le budget de la defense a augmente de 40%"
-	evidence := []source.Evidence{srcEvidence(source.KindStats, "insee-1", "defense +12%")}
-	classifier := fakeClassifier{}
+	text := "le chomage a augmente de 40%"
+	evidence := []source.Evidence{srcEvidence(source.KindStats, "chomage", "chomage +12%")}
+	classifier := fakeClassifier{byClaim: map[string]claimtype.Classification{
+		text: {Type: claimtype.Statistic, Indicator: "taux de chômage", Country: "France"},
+	}}
 	router := &fakeRouterRetriever{byClaim: map[string][]source.Evidence{text: evidence}}
 	verifier := &fakePoliticalVerifier{byClaim: map[string]PoliticalVerdict{
 		text: {
 			Literal: string(domain.LiteralInaccurate), Basis: BasisEvidence, Flags: []string{"missing-context"},
 			Confidence: 0.8, Rationale: "les chiffres different",
-			Citations: []EvidenceCitation{{EvidenceID: evidence[0].ID.String(), QuotedSpan: "defense +12%"}},
+			Citations: []EvidenceCitation{{EvidenceID: evidence[0].ID.String(), QuotedSpan: "chomage +12%"}},
 		},
 	}}
 	vp := newBatchVerifyPath(t, VerifyPathConfig{
@@ -274,6 +277,9 @@ func TestAnalyzeTextPoliticalTwoAxis(t *testing.T) {
 	}
 	if len(verifier.seen()) != 1 {
 		t.Errorf("political verifier calls = %v, want one", verifier.seen())
+	}
+	if len(router.hints) != 1 || router.hints[0][source.HintIndicator] != "taux de chômage" {
+		t.Errorf("hints = %v, want the indicator that the classifier named", router.hints)
 	}
 }
 

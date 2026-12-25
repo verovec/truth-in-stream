@@ -814,7 +814,7 @@ func TestLiveHandlerOmitsEvidenceDetailWhenDebugOff(t *testing.T) {
 	// label and link but never the per-passage evidence detail, so the detailed
 	// payload is not emitted in production.
 	seg := domain.Segment{Start: time.Second, End: 2 * time.Second, Text: "le chômage a baissé", Speaker: "A"}
-	cite := domain.SegmentMatch{Kind: domain.MatchKindEvidence, Claim: "taux", Similarity: 1, EvidenceID: "insee:CHOM:0", Sources: []domain.Source{{Title: "INSEE", URL: "https://insee.fr/x"}}}
+	cite := domain.SegmentMatch{Kind: domain.MatchKindEvidence, Claim: "taux", Similarity: 1, EvidenceID: "eurostat:CHOM:0", Sources: []domain.Source{{Title: "Eurostat", URL: "https://ec.europa.eu/x"}}}
 	fake := &recordingLive{events: []service.LiveEvent{
 		{
 			Kind: service.LiveEventResult, ID: "0", Segment: seg, ClaimID: "0-0", ClaimStatus: service.ClaimStatusVerified, Source: service.SourceVerified,
@@ -841,8 +841,8 @@ func TestLiveHandlerOmitsEvidenceDetailWhenDebugOff(t *testing.T) {
 	if verified.Type != "claim_result" || verified.Status != "verified" {
 		t.Fatalf("frame = %+v, want verified claim_result", verified)
 	}
-	if verified.SourceLabel != domain.SourceLabelINSEE || verified.SourceURL != "https://insee.fr/x" {
-		t.Errorf("source label/url = %q/%q, want INSEE link", verified.SourceLabel, verified.SourceURL)
+	if verified.SourceLabel != domain.SourceLabelEurostat || verified.SourceURL != "https://ec.europa.eu/x" {
+		t.Errorf("source label/url = %q/%q, want the Eurostat link", verified.SourceLabel, verified.SourceURL)
 	}
 	if len(verified.Matches) != 0 {
 		t.Errorf("matches = %+v, want none emitted with debug off", verified.Matches)
@@ -929,7 +929,7 @@ func TestLiveHandlerForwardsPoliticalTwoAxisVerdict(t *testing.T) {
 	// the literal verdict and the manipulation flags, alongside the credibility verdict
 	// and the cited source, so the frontend (VER-104) can render the two-axis display.
 	seg := domain.Segment{Start: time.Second, End: 2 * time.Second, Text: "le chômage a baissé", Speaker: "A"}
-	cite := domain.SegmentMatch{Kind: domain.MatchKindEvidence, Claim: "taux", Similarity: 1, EvidenceID: "insee:CHOM:0", Sources: []domain.Source{{Title: "INSEE", URL: "https://insee.fr/x"}}}
+	cite := domain.SegmentMatch{Kind: domain.MatchKindEvidence, Claim: "taux", Similarity: 1, EvidenceID: "eurostat:CHOM:0", Sources: []domain.Source{{Title: "Eurostat", URL: "https://ec.europa.eu/x"}}}
 	fake := &recordingLive{events: []service.LiveEvent{
 		{
 			Kind: service.LiveEventResult, ID: "0", Segment: seg, ClaimID: "0-0", ClaimStatus: service.ClaimStatusVerified, Source: service.SourceVerified,
@@ -971,11 +971,11 @@ func TestLiveHandlerForwardsPoliticalTwoAxisVerdict(t *testing.T) {
 	}
 	// The source label and link are surfaced even with debug off, so a normal
 	// viewer sees the provenance; the detailed matches payload stays absent.
-	if frame.SourceLabel != domain.SourceLabelINSEE {
-		t.Errorf("source_label = %q, want %q", frame.SourceLabel, domain.SourceLabelINSEE)
+	if frame.SourceLabel != domain.SourceLabelEurostat {
+		t.Errorf("source_label = %q, want %q", frame.SourceLabel, domain.SourceLabelEurostat)
 	}
-	if frame.SourceURL != "https://insee.fr/x" {
-		t.Errorf("source_url = %q, want the INSEE citation url", frame.SourceURL)
+	if frame.SourceURL != "https://ec.europa.eu/x" {
+		t.Errorf("source_url = %q, want the Eurostat citation url", frame.SourceURL)
 	}
 	if len(frame.Matches) != 0 {
 		t.Errorf("matches = %+v, want none emitted with debug off", frame.Matches)

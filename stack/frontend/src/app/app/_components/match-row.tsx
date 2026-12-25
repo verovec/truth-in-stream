@@ -96,7 +96,7 @@ function EvidenceRow({ match }: { match: EvidenceMatch }) {
         {match.excerpt}
       </p>
       {sources.length > 0 ? (
-        // A routed source-pack passage (INSEE, voting record, press): credit its
+        // A routed source-pack passage (Eurostat, voting record, press): credit its
         // real publisher, not the generic Wikipedia attribution.
         <p className="flex flex-wrap gap-x-3 gap-y-1">
           {sources.map((source) => (

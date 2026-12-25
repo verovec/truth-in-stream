@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
+
 	"github.com/verovec/truth-in-stream/backend/internal/httpx"
 )
 
@@ -140,6 +142,29 @@ func TestFetchParsesEmploymentRate(t *testing.T) {
 	}
 }
 
+func TestFetchObservationsKeepsWhatEurostatSays(t *testing.T) {
+	t.Parallel()
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`DATAFLOW,LAST UPDATE,freq,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG
+ESTAT:UNE_RT_A(1.0),11/06/26 23:00:00,A,FR,2023,7.4,bd
+ESTAT:UNE_RT_A(1.0),unknown,A,EL,2023,11.1,d
+`))
+	})
+
+	got, err := c.FetchObservations(t.Context(), Query{Dataset: "une_rt_a"})
+	if err != nil {
+		t.Fatalf("FetchObservations: %v", err)
+	}
+
+	want := []Observation{
+		{CountryCode: "FR", Period: "2023", Figure: 7.4, SeriesBreak: true, Updated: "2026-06-11"},
+		{CountryCode: "EL", Period: "2023", Figure: 11.1},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("observations mismatch (-want +got):\n%s", diff)
+	}
+}
+
 func containsAll(haystack []string, needle string) bool {
 	for _, h := range haystack {
 		if h == needle {
@@ -188,19 +213,20 @@ func TestFetchNon200Wrapped(t *testing.T) {
 }
 
 func TestFetchSchemaDriftWrapped(t *testing.T) {
-	// Missing the OBS_VALUE column entirely: schema drift must fail loudly.
-	csv := `DATAFLOW,LAST UPDATE,freq,geo,TIME_PERIOD,OBS_FLAG
-ESTAT:MIGR_RESFIRST(1.0),22/05/26,A,FR,2022,
-`
-	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(csv))
-	})
-	_, err := c.Fetch(context.Background(), ResidencePermitsFR)
-	if err == nil {
-		t.Fatal("Fetch accepted a CSV missing OBS_VALUE")
-	}
-	if !strings.Contains(err.Error(), "OBS_VALUE") {
-		t.Errorf("error %v should name the missing column", err)
+	// A missing required column is schema drift and must fail loudly.
+	for missing, csv := range map[string]string{
+		"OBS_VALUE":   "geo,TIME_PERIOD\nFR,2022\n",
+		"TIME_PERIOD": "geo,OBS_VALUE\nFR,7.4\n",
+	} {
+		t.Run(missing, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(csv))
+			})
+			_, err := c.Fetch(context.Background(), ResidencePermitsFR)
+			if err == nil || !strings.Contains(err.Error(), missing) {
+				t.Errorf("Fetch = %v, want an error naming the missing column", err)
+			}
+		})
 	}
 }
 
@@ -285,7 +311,7 @@ func TestFetchDecompressesGzipBody(t *testing.T) {
 
 func TestQueryURLDotKeyAndFormat(t *testing.T) {
 	c := New(Config{})
-	got := c.queryURL(ResidencePermitsFR)
+	got := c.queryURL(ResidencePermitsFR.Query)
 	for _, want := range []string{
 		"data/MIGR_RESFIRST/",
 		ResidencePermitsFR.Key,

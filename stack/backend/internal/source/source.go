@@ -27,12 +27,8 @@ type Kind string
 const (
 	// KindStats is the adapter-level family for official statistics. The stats
 	// pack advertises this so the routing layer (card J) selects it for any
-	// statistic claim regardless of which provider ultimately answers; the
-	// per-evidence KindStatsINSEE / KindStatsEurostat distinguish the provider
-	// inside each EvidenceID.
+	// statistic claim; the EvidenceID of each passage names the provider.
 	KindStats Kind = "stats"
-	// KindStatsINSEE is a French national statistics series (INSEE BDM).
-	KindStatsINSEE Kind = "insee"
 	// KindStatsEurostat is a European statistics series (Eurostat).
 	KindStatsEurostat Kind = "eurostat"
 	// KindWebSearch is an open web search result.
@@ -50,7 +46,8 @@ const (
 // Source is the provenance of a piece of evidence: the human-readable publisher
 // name, the canonical URL a reader can verify it at, and the date the figure or
 // passage is dated to (RFC 3339 or a coarser source-native period like "2024-Q1"
-// kept as the source presents it). Date is best-effort and may be empty when the
+// kept as the source presents it), or updated on when that is all the source gives.
+// Date is best-effort and may be empty when the
 // source does not date the passage.
 type Source struct {
 	Name string
@@ -71,8 +68,8 @@ type Evidence struct {
 // EvidenceID is the stable, round-trippable handle for a passage. It is
 // composed, not opaque, so retrieval and verification can mint and resolve it
 // without a shared registry: Kind selects the source family, SourceID is the
-// stable per-kind identifier of the underlying series/dataset/result (an INSEE
-// IDBANK, a Eurostat dataset code, a result host), and Index is the passage's
+// stable per-kind identifier of the underlying series/dataset/result (a
+// Eurostat dataset and key, a result host), and Index is the passage's
 // position within that source's returned passages. The triple is unique within a
 // single retrieval and deterministic across runs over the same inputs, so the
 // same id flows out to the verifier and back into a citation unchanged.
@@ -133,11 +130,18 @@ func ParseEvidenceID(s string) (EvidenceID, error) {
 	}, nil
 }
 
+// Hint keys of an official statistic: the indicator that measures what a claim is about, and
+// the country whose figures it speaks of.
+const (
+	HintIndicator = "official_indicator"
+	HintCountry   = "official_country"
+)
+
 // Query is a retrieval request. Text is the atomic, coreference-resolved claim
 // the adapter searches for. Lang is the BCP-47 language the evidence should be
 // in (empty means the adapter's default); the French packs default to "fr".
-// Hints carries optional structured selectors an adapter understands (e.g. a
-// statistics series key) without widening the interface per source; an adapter
+// Hints carries optional structured selectors an adapter understands (e.g. an
+// official indicator) without widening the interface per source; an adapter
 // ignores hints it does not recognize.
 type Query struct {
 	Text  string
@@ -153,8 +157,8 @@ func (q Query) Hint(key string) (string, bool) {
 
 // Retriever is the SourcePack contract: given a claim query, return evidence
 // passages with stable ids and provenance, or an error. Kind reports the source
-// family the pack serves so the routing layer can select it. Implementations are
-// outbound clients only and never touch HTTP server types. A pack returns an
+// family the pack serves so the routing layer can select it. Implementations
+// never touch HTTP server types. A pack returns an
 // empty slice (not an error) when it simply found nothing for the claim.
 type Retriever interface {
 	Kind() Kind

@@ -12,7 +12,6 @@ func TestEvidenceIDRoundTrip(t *testing.T) {
 		name string
 		id   EvidenceID
 	}{
-		{"insee series", NewEvidenceID(KindStatsINSEE, "001688370", 0)},
 		{"eurostat dataset", NewEvidenceID(KindStatsEurostat, "une_rt_a", 3)},
 		{"websearch host", NewEvidenceID(KindWebSearch, "www.insee.fr", 2)},
 		{"zero index", NewEvidenceID(KindWebSearch, "example.org", 0)},
@@ -72,11 +71,11 @@ func TestParseEvidenceIDRecoversSeparatorInSourceID(t *testing.T) {
 func TestParseEvidenceIDKeepsInnerSeparators(t *testing.T) {
 	t.Parallel()
 
-	got, err := ParseEvidenceID("insee:a:b:0")
+	got, err := ParseEvidenceID("eurostat:a:b:0")
 	if err != nil {
 		t.Fatalf("ParseEvidenceID: %v", err)
 	}
-	want := EvidenceID{Kind: KindStatsINSEE, SourceID: "a:b", Index: 0}
+	want := EvidenceID{Kind: KindStatsEurostat, SourceID: "a:b", Index: 0}
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -88,7 +87,7 @@ func TestKindConstantsAreSeparatorFree(t *testing.T) {
 	// The encoding takes the kind up to the first separator, so a kind constant
 	// must never contain the separator or every id minted with it fails to
 	// parse. Guard the invariant at the type's whole constant set.
-	for _, k := range []Kind{KindStats, KindStatsINSEE, KindStatsEurostat, KindWebSearch} {
+	for _, k := range []Kind{KindStats, KindStatsEurostat, KindWebSearch} {
 		if strings.Contains(string(k), idSeparator) {
 			t.Errorf("kind %q contains the id separator %q", k, idSeparator)
 		}
@@ -98,7 +97,7 @@ func TestKindConstantsAreSeparatorFree(t *testing.T) {
 func TestNewEvidenceIDClampsNegativeIndex(t *testing.T) {
 	t.Parallel()
 
-	if got := NewEvidenceID(KindStatsINSEE, "x", -5).Index; got != 0 {
+	if got := NewEvidenceID(KindStatsEurostat, "x", -5).Index; got != 0 {
 		t.Fatalf("negative index not clamped: got %d", got)
 	}
 }

@@ -67,7 +67,7 @@ Live streams and imported videos share one streaming path; there is no batch tra
 4. **Retrieval**: the claim is embedded with Voyage `voyage-4-large` (`input_type=query`) and
    searched with pgvector (`halfvec(1024)`, HNSW cosine) over the curated claims and the Wikipedia
    evidence chunks. A near-identical curated claim is a fast path: its verdict is reused without an
-   LLM call. Typed claims are routed to the authoritative source for their type (INSEE and Eurostat
+   LLM call. Typed claims are routed to the authoritative source for their type (Eurostat
    statistics, the Assemblee and Senat voting records, press and web search through Brave); see
    [`fact-check-sources.md`](fact-check-sources.md).
 5. **Verification**: the LLM verifier derives a verdict from the retrieved evidence. An optional

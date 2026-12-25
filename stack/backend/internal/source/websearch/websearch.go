@@ -1,6 +1,6 @@
-// Package websearch retrieves open-web evidence for open-ended claims (causal,
-// comparative, attribution) that no structured source answers. It wraps the
-// Brave Search API behind the source.Retriever contract.
+// Package websearch retrieves open-web evidence for claims that no structured
+// source answers, or that one answers only in part. It wraps the Brave Search API
+// behind the source.Retriever contract.
 //
 // Provider decision (verified 2026-06-17 via Context7 + web): Brave Search API,
 // REST v1 (api.search.brave.com/res/v1/web/search). Chosen over Bing (the

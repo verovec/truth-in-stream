@@ -13,11 +13,8 @@ import (
 // routes one atomic claim, by its classifier type, to the authoritative source
 // adapter(s) that can answer it, and broadens to web search when the preferred
 // adapter comes back thin (the verifier, not retrieval, is the precision filter).
-// It is the seam the umbrella design calls "route + retrieve": a statistic goes
-// to the stats pack and comes back as a full series so the verifier can see a
-// cherry-pick, a voting-record claim to the structured voting pack, an
-// attribution to the press pack, and everything open-ended (causal, comparative,
-// and any unrecognized type) to web search.
+// It is the seam the umbrella design calls "route + retrieve"; defaultRoutes says
+// which source answers which type.
 //
 // The Router holds source.Retriever adapters keyed by their advertised Kind - a
 // registry, not a switch ladder, so a new source family is a new constant plus a
@@ -51,12 +48,15 @@ type RouterConfig struct {
 // type whose preferred adapter is thin) falls through to web search, the
 // open-ended catch-all. Non-verifiable types (promise, opinion) are not routed at
 // all - claimtype.Type.Verifiable gates them out before this map is consulted.
+//
+// Statistics and comparisons always read the web too: the classifier may name no official
+// statistic, or one that does not settle the claim.
 var defaultRoutes = map[claimtype.Type][]source.Kind{
-	claimtype.Statistic:    {source.KindStats},
+	claimtype.Statistic:    {source.KindStats, source.KindWebSearch},
 	claimtype.VotingRecord: {source.KindVotingRecord},
 	claimtype.Attribution:  {source.KindAttribution},
 	claimtype.Causal:       {source.KindWebSearch},
-	claimtype.Comparative:  {source.KindWebSearch},
+	claimtype.Comparative:  {source.KindStats, source.KindWebSearch},
 }
 
 // NewRouter builds a Router over the given retrievers, indexed by their advertised
@@ -102,8 +102,8 @@ func NewRouter(retrievers []source.Retriever, cfg RouterConfig) (*Router, error)
 // the evidence passages the verifier reads. A non-verifiable claim type (promise,
 // opinion) and a blank claim retrieve nothing without any adapter call. Otherwise
 // the preferred adapters for the type are queried in order with the
-// coreference-resolved claim text and the caller's structured hints (a stats
-// series key, a resolved voting selector); when their combined yield is below
+// coreference-resolved claim text and the caller's structured hints (an
+// official indicator, a resolved voting selector); when their combined yield is below
 // MinResults the router broadens to web search and merges its passages in - or,
 // when no web pack is configured, lets the thin result stand and returns no
 // evidence for a claim that had no other source.
@@ -137,8 +137,8 @@ func (r *Router) Retrieve(ctx context.Context, claim string, ct claimtype.Type, 
 		}
 		evidence, err := retriever.Retrieve(ctx, q)
 		if err != nil {
-			// A preferred-source failure broadens to web rather than failing the
-			// claim; the error is held (not dropped) so a total failure can still be
+			// A preferred-source failure leaves the claim to the other sources rather
+			// than failing it; the error is held (not dropped) so a total failure can still be
 			// surfaced when no source answered.
 			lastErr = err
 			continue

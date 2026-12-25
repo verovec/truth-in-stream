@@ -1,10 +1,7 @@
 package eurostat
 
-// Spec is one curated Eurostat series to ingest: a dataset, a dot-notation
-// dimension key, a period window, and the French labels the rendered passage
-// carries. A spec maps a single, fully-resolved series so the synchronous query
-// stays well under the cell limit and the rendered sentence is unambiguous.
-type Spec struct {
+// Query selects the figures to read from one dataset.
+type Query struct {
 	// Dataset is the Eurostat dataset code, e.g. "MIGR_RESFIRST".
 	Dataset string
 	// Key is the dot-notation dimension key in the dataset's DSD order; an
@@ -13,10 +10,17 @@ type Spec struct {
 	// StartPeriod and EndPeriod bound the query (inclusive), e.g. "2014".."2023".
 	StartPeriod string
 	EndPeriod   string
+}
+
+// Spec is one curated Eurostat series to ingest: the query that selects it,
+// and the French labels the rendered passage carries. A spec maps a single,
+// fully-resolved series so the synchronous query stays well under the cell limit and
+// the rendered sentence is unambiguous.
+type Spec struct {
+	Query
 	// Title is the French series label used as the passage title.
 	Title string
-	// GeographyLabel is the fallback French geography when a row's geo code is
-	// unmapped; rows whose geo code is known are labeled from geoLabels.
+	// GeographyLabel is the French name of the one country the key selects.
 	GeographyLabel string
 	// Dimensions are the French breakdown labels (citizenship, age, ...) the
 	// rendered sentence weaves in, in a stable order.
@@ -25,23 +29,15 @@ type Spec struct {
 	Unit string
 }
 
-// geoLabels maps the geo dimension codes the curated specs touch to their
-// French country names. Unmapped codes fall back to Spec.GeographyLabel.
-var geoLabels = map[string]string{
-	"FR":        "France",
-	"DE":        "Allemagne",
-	"IT":        "Italie",
-	"ES":        "Espagne",
-	"EU27_2020": "l'Union européenne",
-}
-
 // ResidencePermitsFR is first residence permits issued in France, all reasons
 // and citizenships, annual. MIGR_RESFIRST DSD order: freq.reason.citizen.duration.unit.geo.
 var ResidencePermitsFR = Spec{
-	Dataset:        "MIGR_RESFIRST",
-	Key:            "A.TOTAL.TOTAL.TOTAL.PER.FR",
-	StartPeriod:    "2014",
-	EndPeriod:      "2024",
+	Query: Query{
+		Dataset:     "MIGR_RESFIRST",
+		Key:         "A.TOTAL.TOTAL.TOTAL.PER.FR",
+		StartPeriod: "2014",
+		EndPeriod:   "2024",
+	},
 	Title:          "Premiers titres de séjour délivrés",
 	GeographyLabel: "France",
 	Dimensions:     []string{"toutes nationalités", "tous motifs"},
@@ -52,10 +48,12 @@ var ResidencePermitsFR = Spec{
 // France, both sexes, annual, in percent. LFSA_ARGAN DSD order:
 // freq.unit.sex.age.citizen.geo.
 var ActivityRateForeignFR = Spec{
-	Dataset:        "LFSA_ARGAN",
-	Key:            "A.PC.T.Y15-64.FOR.FR",
-	StartPeriod:    "2014",
-	EndPeriod:      "2024",
+	Query: Query{
+		Dataset:     "LFSA_ARGAN",
+		Key:         "A.PC.T.Y15-64.FOR.FR",
+		StartPeriod: "2014",
+		EndPeriod:   "2024",
+	},
 	Title:          "Taux d'activité",
 	GeographyLabel: "France",
 	Dimensions:     []string{"ressortissants étrangers", "15 à 64 ans", "ensemble des sexes"},

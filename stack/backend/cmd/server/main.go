@@ -34,12 +34,13 @@ import (
 	"github.com/verovec/truth-in-stream/backend/internal/rerank"
 	"github.com/verovec/truth-in-stream/backend/internal/service"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
+	"github.com/verovec/truth-in-stream/backend/internal/source/officialstats"
 	"github.com/verovec/truth-in-stream/backend/internal/source/press"
-	"github.com/verovec/truth-in-stream/backend/internal/source/stats"
 	"github.com/verovec/truth-in-stream/backend/internal/source/voting"
 	"github.com/verovec/truth-in-stream/backend/internal/source/websearch"
 	"github.com/verovec/truth-in-stream/backend/internal/speakername"
 	"github.com/verovec/truth-in-stream/backend/internal/stance"
+	"github.com/verovec/truth-in-stream/backend/internal/stats/eurostat"
 	"github.com/verovec/truth-in-stream/backend/internal/storage"
 	"github.com/verovec/truth-in-stream/backend/internal/store"
 	"github.com/verovec/truth-in-stream/backend/internal/store/postgres"
@@ -393,7 +394,11 @@ func run(logger *slog.Logger) error {
 			}
 		}()
 	}
-	verifyPath, err := buildVerifyPath(verifyPathCfg, politicalCfg, finalGateCfg, nliStance, verifyMatcher, pgStore, pgStore, locale, telemetryRec, logger)
+	political, err := buildPoliticalConfig(ctx, verifyPathCfg, politicalCfg, newOfficialStats(http.DefaultTransport, logger), pgStore, logger)
+	if err != nil {
+		return err
+	}
+	verifyPath, err := buildVerifyPath(verifyPathCfg, political, finalGateCfg, nliStance, verifyMatcher, locale, telemetryRec, logger)
 	if err != nil {
 		return err
 	}
@@ -403,15 +408,15 @@ func run(logger *slog.Logger) error {
 	// instance (with its own verify-pool semaphore), not the live one: a batch
 	// run blocks on the pool for minutes without shedding, so sharing the live
 	// pool would starve live claims into capacity sheds for the duration of an
-	// analysis. The two instances share the stateless retrieval matcher; only
-	// the verify pool (the slow LLM bottleneck) needs isolating. verifyPath is a
-	// typed nil when the feature is off, so the analyzer is handed a non-nil
-	// BatchVerifier only when the path is actually built - otherwise it would
+	// analysis. The two instances share the retrieval matcher and the political
+	// collaborators; only the verify pool (the slow LLM bottleneck) needs isolating.
+	// verifyPath is a typed nil when the feature is off, so the analyzer is handed a
+	// non-nil BatchVerifier only when the path is actually built - otherwise it would
 	// report itself enabled over a nil pointer. Startup recovery flips any run
 	// interrupted by a prior crash to failed so the admin can reanalyse.
 	var batchVerifier service.BatchVerifier
 	if verifyPath != nil {
-		analyzerVerifyPath, err := buildVerifyPath(verifyPathCfg, politicalCfg, finalGateCfg, nliStance, verifyMatcher, pgStore, pgStore, locale, telemetryRec, logger)
+		analyzerVerifyPath, err := buildVerifyPath(verifyPathCfg, political, finalGateCfg, nliStance, verifyMatcher, locale, telemetryRec, logger)
 		if err != nil {
 			return err
 		}
@@ -921,12 +926,12 @@ func buildVerifyMatcher(cfg config.VerifyPath, matchCfg config.Match, rerankCfg 
 // buildVerifyPath wires the retrieve-then-verify orchestration, or returns nil
 // (so the analyzer runs the legacy path) when the feature is not active. The
 // decomposer and verifier are Anthropic-backed adapters over the shared llm
-// transport; both share the configured model. When political mode is active on top
-// of the verify path (FACTCHECK_POLITICAL on), the per-claim verify stage is
+// transport; both share the configured model. When political is not nil
+// (FACTCHECK_POLITICAL on), the per-claim verify stage is
 // switched onto the political pipeline (classify -> route+retrieve -> two-axis
 // verify) by passing the political collaborators through. The API key is never
 // logged.
-func buildVerifyPath(cfg config.VerifyPath, political config.Political, finalGate config.FinalGate, nliStance *service.StanceConfig, matcher service.SegmentMatcher, votingStore voting.Store, curatedClaims service.PoliticalClaimSearcher, locale domain.Locale, telemetry *service.TelemetryRecorder, logger *slog.Logger) (*service.VerifyPath, error) {
+func buildVerifyPath(cfg config.VerifyPath, political *service.PoliticalConfig, finalGate config.FinalGate, nliStance *service.StanceConfig, matcher service.SegmentMatcher, locale domain.Locale, telemetry *service.TelemetryRecorder, logger *slog.Logger) (*service.VerifyPath, error) {
 	if !cfg.Active() {
 		return nil, nil
 	}
@@ -935,10 +940,6 @@ func buildVerifyPath(cfg config.VerifyPath, political config.Political, finalGat
 		return nil, err
 	}
 	verifier, err := verify.New(verify.Config{Provider: llm.ProviderName(cfg.Provider), APIKey: cfg.APIKey, GeminiAPIKey: cfg.GeminiAPIKey, DeepSeekAPIKey: cfg.DeepSeekAPIKey, Model: cfg.Model, Locale: locale})
-	if err != nil {
-		return nil, err
-	}
-	pol, err := buildPoliticalConfig(cfg, political, votingStore, curatedClaims, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -963,7 +964,7 @@ func buildVerifyPath(cfg config.VerifyPath, political config.Political, finalGat
 		CacheThreshold:    cfg.CacheThreshold,
 		CacheMaxEntries:   cfg.CacheMaxEntries,
 		Logger:            logger,
-		Political:         pol,
+		Political:         political,
 		NLIStance:         nliStance,
 		SecondPass:        secondPassCfg,
 		Telemetry:         telemetry,
@@ -971,7 +972,7 @@ func buildVerifyPath(cfg config.VerifyPath, political config.Political, finalGat
 	if err != nil {
 		return nil, err
 	}
-	if pol != nil {
+	if political != nil {
 		logger.Info("political fact-check path enabled (classify -> route -> two-axis verify)", slog.String("model", cfg.Model))
 	} else {
 		logger.Info("retrieve-then-verify fact-check path enabled", slog.String("model", cfg.Model))
@@ -1011,13 +1012,22 @@ func buildSecondPass(cfg config.FinalGate, locale domain.Locale) (*service.Secon
 // nil (so the verify path runs its credibility-only stage unchanged) when political
 // mode is not active on top of the verify path. The classifier and two-axis
 // verifier share the verify path's model and API key; the router is built over the
-// configured source packs with web search as the mandatory open-ended fallback. The
-// API key is never logged.
-func buildPoliticalConfig(verifyCfg config.VerifyPath, political config.Political, votingStore voting.Store, curatedClaims service.PoliticalClaimSearcher, logger *slog.Logger) (*service.PoliticalConfig, error) {
+// configured source packs with web search as the open-ended fallback. officialStats is
+// one of them: a goroutine keeps its figures up to date until ctx ends. The API key is
+// never logged.
+func buildPoliticalConfig(ctx context.Context, verifyCfg config.VerifyPath, political config.Political, officialStats *officialstats.Pack, store *postgres.Store, logger *slog.Logger) (*service.PoliticalConfig, error) {
 	if !political.Active(verifyCfg.Active()) {
 		return nil, nil
 	}
-	classifier, err := claimtype.New(claimtype.Config{Provider: llm.ProviderName(verifyCfg.Provider), APIKey: verifyCfg.APIKey, GeminiAPIKey: verifyCfg.GeminiAPIKey, DeepSeekAPIKey: verifyCfg.DeepSeekAPIKey, Model: verifyCfg.Model})
+	classifier, err := claimtype.New(claimtype.Config{
+		Provider:       llm.ProviderName(verifyCfg.Provider),
+		APIKey:         verifyCfg.APIKey,
+		GeminiAPIKey:   verifyCfg.GeminiAPIKey,
+		DeepSeekAPIKey: verifyCfg.DeepSeekAPIKey,
+		Model:          verifyCfg.Model,
+		Indicators:     officialstats.Indicators(),
+		Countries:      officialstats.Countries(),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1025,18 +1035,25 @@ func buildPoliticalConfig(verifyCfg config.VerifyPath, political config.Politica
 	if err != nil {
 		return nil, err
 	}
-	router, err := buildRouter(political, votingStore, logger)
+	router, err := buildRouter(political, officialStats, store, logger)
 	if err != nil {
 		return nil, err
 	}
+	go officialStats.KeepUpToDate(ctx)
 	return &service.PoliticalConfig{
 		Classifier:    classifier,
 		Retriever:     router,
 		Verifier:      politicalVerifierAdapter{politicalVerifier},
-		CuratedStore:  curatedClaims,
+		CuratedStore:  store,
 		CuratedTau:    political.CuratedTau,
 		CuratedMaxAge: political.CuratedMaxAge,
 	}, nil
+}
+
+// newOfficialStats returns the pack of official figures, which it reads through transport.
+func newOfficialStats(transport http.RoundTripper, logger *slog.Logger) *officialstats.Pack {
+	client := eurostat.New(eurostat.Config{HTTPClient: &http.Client{Transport: transport}})
+	return officialstats.New(client, logger)
 }
 
 // buildRouter assembles the context-aware source router over the configured source
@@ -1047,13 +1064,9 @@ func buildPoliticalConfig(verifyCfg config.VerifyPath, political config.Politica
 // mode still answers statistic and voting-record claims from the keyless packs,
 // and open-ended claims retrieve no evidence instead of the server refusing to
 // start. The router's language tracks the political locale.
-func buildRouter(political config.Political, votingStore voting.Store, logger *slog.Logger) (*service.Router, error) {
-	statsCfg, err := stats.LoadConfig()
-	if err != nil {
-		return nil, err
-	}
+func buildRouter(political config.Political, officialStats *officialstats.Pack, votingStore voting.Store, logger *slog.Logger) (*service.Router, error) {
 	retrievers := []source.Retriever{
-		stats.New(stats.Config{Timeout: statsCfg.Timeout, CacheTTL: statsCfg.CacheTTL}),
+		officialStats,
 		voting.New(votingStore),
 	}
 

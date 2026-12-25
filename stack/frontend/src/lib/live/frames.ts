@@ -163,7 +163,7 @@ export type ClaimsFrame = {
 // credibility-only path, so a flag-off frame keeps the legacy shape; verdict
 // (derived from literal on the backend) is present on both paths.
 //
-// sourceLabel is the French publisher of the verdict's winning citation (INSEE,
+// sourceLabel is the French publisher of the verdict's winning citation (Eurostat,
 // Wikipédia, Assemblée nationale, ...), distinct from source (the verdict's
 // curated|verified origin); sourceUrl links it. Both are absent for a
 // knowledge-only or curated-borrow verdict that names no provider, so the chip

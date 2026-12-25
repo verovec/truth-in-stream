@@ -46,7 +46,7 @@ export type EvidenceMatch = {
   excerpt: string;
   article: ArticleRef;
   // Authoritative provenance for a routed (non-Wikipedia) evidence passage -
-  // INSEE, a voting record, the press. Wikipedia matches leave it empty and use
+  // Eurostat, a voting record, the press. Wikipedia matches leave it empty and use
   // article; a source-pack match carries its publisher here and is rendered from
   // it rather than the generic article credit.
   sources?: ClaimSource[];

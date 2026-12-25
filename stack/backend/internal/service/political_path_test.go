@@ -7,38 +7,42 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
+
 	"github.com/verovec/truth-in-stream/backend/internal/claimtype"
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
 )
 
-// fakeClassifier returns the claim type keyed by claim text, defaulting to a
+// fakeClassifier returns the classification keyed by claim text, defaulting to a
 // verifiable type so an unmapped claim still routes, matching the real
 // classifier's degrade-to-DefaultType contract.
 type fakeClassifier struct {
-	byClaim map[string]claimtype.Type
+	byClaim map[string]claimtype.Classification
 }
 
-func (c fakeClassifier) Classify(_ context.Context, claim string) claimtype.Type {
-	if ct, ok := c.byClaim[claim]; ok {
-		return ct
+func (c fakeClassifier) Classify(_ context.Context, claim string) claimtype.Classification {
+	if classification, ok := c.byClaim[claim]; ok {
+		return classification
 	}
-	return claimtype.DefaultType
+	return claimtype.Classification{Type: claimtype.DefaultType}
 }
 
 // fakeRouterRetriever returns source evidence keyed by claim text and records the
-// claim types it was asked to route, so a test can assert routing happened.
+// claim types and hints it was asked to route, so a test can assert routing happened.
 type fakeRouterRetriever struct {
 	byClaim map[string][]source.Evidence
 	err     map[string]error
 
 	mu       sync.Mutex
 	routedCT []claimtype.Type
+	hints    []map[string]string
 }
 
-func (r *fakeRouterRetriever) Retrieve(_ context.Context, claim string, ct claimtype.Type, _ map[string]string) ([]source.Evidence, error) {
+func (r *fakeRouterRetriever) Retrieve(_ context.Context, claim string, ct claimtype.Type, hints map[string]string) ([]source.Evidence, error) {
 	r.mu.Lock()
 	r.routedCT = append(r.routedCT, ct)
+	r.hints = append(r.hints, hints)
 	r.mu.Unlock()
 	if err := r.err[claim]; err != nil {
 		return nil, err
@@ -91,7 +95,7 @@ func srcEvidence(kind source.Kind, sourceID, passage string) source.Evidence {
 	return source.Evidence{
 		ID:      source.NewEvidenceID(kind, sourceID, 0),
 		Passage: passage,
-		Source:  source.Source{Name: "INSEE", URL: "https://insee.fr/x", Date: "2024"},
+		Source:  source.Source{Name: "Eurostat", URL: "https://ec.europa.eu/x", Date: "2024"},
 	}
 }
 
@@ -150,9 +154,11 @@ func TestPoliticalPathEventLifecycleCarriesLiteralFlagsSource(t *testing.T) {
 	// No curated near-match: the curated matcher returns nothing, so the claim takes
 	// the routed political verify path rather than a fast borrow.
 	matcher := liveMatcher{matches: map[string][]domain.SegmentMatch{}}
-	classifier := fakeClassifier{byClaim: map[string]claimtype.Type{unit: claimtype.Statistic}}
+	classifier := fakeClassifier{byClaim: map[string]claimtype.Classification{
+		unit: {Type: claimtype.Statistic, Indicator: "taux de chômage", Country: "Italie"},
+	}}
 	router := &fakeRouterRetriever{byClaim: map[string][]source.Evidence{
-		unit: {srcEvidence(source.KindStatsINSEE, "CHOMAGE-T", "le taux de chômage est passé de 7,5% à 7,3% sur un an")},
+		unit: {srcEvidence(source.KindStatsEurostat, "CHOMAGE-T", "le taux de chômage est passé de 7,5% à 7,3% sur un an")},
 	}}
 	verifier := &fakePoliticalVerifier{byClaim: map[string]PoliticalVerdict{
 		unit: {
@@ -160,7 +166,7 @@ func TestPoliticalPathEventLifecycleCarriesLiteralFlagsSource(t *testing.T) {
 			Basis:      BasisEvidence,
 			Flags:      []string{FlagCherryPicked},
 			Confidence: 0.9,
-			Citations:  []EvidenceCitation{{EvidenceID: source.NewEvidenceID(source.KindStatsINSEE, "CHOMAGE-T", 0).String(), QuotedSpan: "7,5% à 7,3%"}},
+			Citations:  []EvidenceCitation{{EvidenceID: source.NewEvidenceID(source.KindStatsEurostat, "CHOMAGE-T", 0).String(), QuotedSpan: "7,5% à 7,3%"}},
 			Rationale:  "le chiffre est exact mais la période est choisie",
 		},
 	}}
@@ -204,15 +210,20 @@ func TestPoliticalPathEventLifecycleCarriesLiteralFlagsSource(t *testing.T) {
 		t.Fatalf("citations = %+v, want one", last.Verdict.Citations)
 	}
 	cit := last.Verdict.Citations[0]
-	if cit.EvidenceID != source.NewEvidenceID(source.KindStatsINSEE, "CHOMAGE-T", 0).String() {
+	if cit.EvidenceID != source.NewEvidenceID(source.KindStatsEurostat, "CHOMAGE-T", 0).String() {
 		t.Fatalf("citation evidence id = %q, want the routed source id", cit.EvidenceID)
 	}
-	if len(cit.Sources) != 1 || cit.Sources[0].Title != "INSEE" {
-		t.Fatalf("citation source = %+v, want INSEE provenance", cit.Sources)
+	if len(cit.Sources) != 1 || cit.Sources[0].Title != "Eurostat" {
+		t.Fatalf("citation source = %+v, want Eurostat provenance", cit.Sources)
 	}
 	// The classifier's type drove routing.
 	if routed := router.routed(); len(routed) != 1 || routed[0] != claimtype.Statistic {
 		t.Fatalf("routed types = %v, want [statistic]", routed)
+	}
+	// So did the official statistic it named.
+	wantHints := []map[string]string{{source.HintIndicator: "taux de chômage", source.HintCountry: "Italie"}}
+	if diff := cmp.Diff(wantHints, router.hints); diff != "" {
+		t.Errorf("hints mismatch (-want +got):\n%s", diff)
 	}
 }
 
@@ -227,10 +238,10 @@ func TestPoliticalPathTerminalGateUpgradesWeakVerdict(t *testing.T) {
 	unit := "l'immigration a fait exploser la délinquance."
 	stream := &fakeSegmentStream{transcripts: finalize(domain.Segment{Start: time.Second, End: 2 * time.Second, Text: unit, Speaker: "A"})}
 	matcher := liveMatcher{matches: map[string][]domain.SegmentMatch{}}
-	classifier := fakeClassifier{byClaim: map[string]claimtype.Type{unit: claimtype.Statistic}}
-	evID := source.NewEvidenceID(source.KindStatsINSEE, "DELINQ", 0).String()
+	classifier := fakeClassifier{byClaim: map[string]claimtype.Classification{unit: {Type: claimtype.Statistic}}}
+	evID := source.NewEvidenceID(source.KindStatsEurostat, "DELINQ", 0).String()
 	router := &fakeRouterRetriever{byClaim: map[string][]source.Evidence{
-		unit: {srcEvidence(source.KindStatsINSEE, "DELINQ", "aucune corrélation établie entre immigration et délinquance")},
+		unit: {srcEvidence(source.KindStatsEurostat, "DELINQ", "aucune corrélation établie entre immigration et délinquance")},
 	}}
 	// The fast two-axis verifier is unsure: literal unverifiable, low confidence.
 	verifier := &fakePoliticalVerifier{byClaim: map[string]PoliticalVerdict{
@@ -275,8 +286,8 @@ func TestPoliticalPathTerminalGateUpgradesWeakVerdict(t *testing.T) {
 	if up.Verdict.Basis != BasisEvidence || up.Verdict.Confidence != 0.95 {
 		t.Fatalf("gated verdict = %+v, want grounded at 0.95", up.Verdict)
 	}
-	if len(up.Verdict.Citations) != 1 || len(up.Verdict.Citations[0].Sources) != 1 || up.Verdict.Citations[0].Sources[0].Title != "INSEE" {
-		t.Fatalf("gated citations = %+v, want one INSEE citation", up.Verdict.Citations)
+	if len(up.Verdict.Citations) != 1 || len(up.Verdict.Citations[0].Sources) != 1 || up.Verdict.Citations[0].Sources[0].Title != "Eurostat" {
+		t.Fatalf("gated citations = %+v, want one Eurostat citation", up.Verdict.Citations)
 	}
 	if seen := reverifier.seen(); len(seen) != 1 {
 		t.Fatalf("reverifier calls = %v, want exactly one (the weak verdict fired the gate)", seen)
@@ -303,7 +314,7 @@ func TestPoliticalPathTerminalGateBatchUpgradesWeakVerdict(t *testing.T) {
 	unit := "l'immigration a fait exploser la délinquance."
 	stream := &fakeSegmentStream{transcripts: finalize(domain.Segment{Start: time.Second, End: 2 * time.Second, Text: unit, Speaker: "A"})}
 	matcher := liveMatcher{matches: map[string][]domain.SegmentMatch{}}
-	evID := source.NewEvidenceID(source.KindStatsINSEE, "DELINQ", 0).String()
+	evID := source.NewEvidenceID(source.KindStatsEurostat, "DELINQ", 0).String()
 	reverifier := &fakeReverifier{byClaim: map[string]ClaimVerdict{
 		unit: {Verdict: VerdictDisputed, Basis: BasisEvidence, Confidence: 0.95, Citations: []EvidenceCitation{{EvidenceID: evID, QuotedSpan: "aucune corrélation"}}, Rationale: "réfuté"},
 	}}
@@ -314,7 +325,7 @@ func TestPoliticalPathTerminalGateBatchUpgradesWeakVerdict(t *testing.T) {
 	}, PoliticalConfig{Classifier: fakeClassifier{}, Retriever: &fakeRouterRetriever{}, Verifier: &fakePoliticalVerifier{}})
 
 	vp := a.verify
-	evidence := []source.Evidence{srcEvidence(source.KindStatsINSEE, "DELINQ", "aucune corrélation établie entre immigration et délinquance")}
+	evidence := []source.Evidence{srcEvidence(source.KindStatsEurostat, "DELINQ", "aucune corrélation établie entre immigration et délinquance")}
 	fast := politicalNoEvidenceVerdict() // literal unverifiable: weak
 	got := vp.applyPoliticalGateBatch(context.Background(), AtomicClaim{ClaimID: "c1", Text: unit}, fast, evidence)
 	if got == fast {

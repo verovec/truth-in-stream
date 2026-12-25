@@ -1101,16 +1101,14 @@ services:
       # Political source packs (read only when FACTCHECK_POLITICAL is on, the default
       # since VER-230). Every pack is optional: WEBSEARCH_API_KEY (a Brave token)
       # wires the open-ended fallback and PRESS_API_KEY the attribution pack, each
-      # joining only when its own key is set; the stats pack is keyless (optional
-      # STATS_TIMEOUT / STATS_CACHE_TTL tuning only). Without a web-search key the
-      # backend starts with a warning and open-ended claims retrieve no evidence.
+      # joining only when its own key is set; the stats pack is keyless.
+      # Without a web-search key the backend starts with a warning and open-ended claims
+      # retrieve no evidence.
       # Secrets are never logged.
       WEBSEARCH_API_KEY: "${WEBSEARCH_API_KEY:-}"
       WEBSEARCH_TIMEOUT: "${WEBSEARCH_TIMEOUT:-}"
       PRESS_API_KEY: "${PRESS_API_KEY:-}"
       PRESS_TIMEOUT: "${PRESS_TIMEOUT:-}"
-      STATS_TIMEOUT: "${STATS_TIMEOUT:-}"
-      STATS_CACHE_TTL: "${STATS_CACHE_TTL:-}"
       # The browser's real origin. HTTP /api rides the same-origin frontend proxy
       # so the SameSite=Strict cookie rides along, but the live WebSocket upgrade
       # carries Origin: http://localhost:3000 while the proxy rewrites Host to the

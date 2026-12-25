@@ -1,7 +1,7 @@
 // Package eurostat is the EU statistical office (Eurostat) SDMX 2.1 adapter: it
-// fetches the open dissemination REST API, parses SDMX-CSV, and maps each
-// observation to a source-agnostic domain.Datapoint the stats foundation
-// renders, embeds, and stores. The API needs no key.
+// fetches the open dissemination REST API and parses SDMX-CSV into observations
+// (the live figures of officialstats), or into source-agnostic domain.Datapoints that
+// the stats foundation renders, embeds, and stores. The API needs no key.
 //
 // API verified 2026-06-19 against the Eurostat user guides (data-query,
 // asynchronous-api, introduction):
@@ -29,6 +29,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -112,12 +113,49 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("eurostat: api status %d for %s: %s", e.StatusCode, e.URL, e.Body)
 }
 
-// Fetch retrieves spec's series, transparently following the asynchronous
-// extraction path when the synchronous limit is exceeded, and returns one
-// datapoint per non-suppressed observation. Non-200 responses and schema drift
-// fail loudly with wrapped errors.
+// Fetch retrieves spec's series and returns one datapoint per non-suppressed
+// observation, labeled in French with spec. It fails like FetchObservations.
 func (c *Client) Fetch(ctx context.Context, spec Spec) ([]domain.Datapoint, error) {
-	body, err := c.get(ctx, c.queryURL(spec))
+	observations, err := c.FetchObservations(ctx, spec.Query)
+	if err != nil {
+		return nil, err
+	}
+	sourceURL := c.queryURL(spec.Query)
+	datapoints := make([]domain.Datapoint, 0, len(observations))
+	for _, observation := range observations {
+		datapoints = append(datapoints, domain.Datapoint{
+			SourceName: sourceName,
+			SourceURL:  sourceURL,
+			Dataset:    spec.Dataset,
+			SeriesKey:  spec.Key,
+			Title:      spec.Title,
+			Geography:  spec.GeographyLabel,
+			Dimensions: spec.Dimensions,
+			Period:     observation.Period,
+			Figure:     observation.Figure,
+			Unit:       spec.Unit,
+		})
+	}
+	return datapoints, nil
+}
+
+// Observation is one figure as Eurostat publishes it.
+type Observation struct {
+	// CountryCode is Eurostat's own, e.g. "FR", "EL" or "EU27_2020".
+	CountryCode string
+	Period      string
+	Figure      float64
+	// SeriesBreak tells that the figure was measured differently from the ones before it.
+	SeriesBreak bool
+	// Updated is the day Eurostat last updated the dataset (YYYY-MM-DD), empty when unknown.
+	Updated string
+}
+
+// FetchObservations retrieves the figures that query selects. It transparently follows the
+// asynchronous extraction path when the synchronous limit is exceeded. Non-200 responses
+// and schema drift fail loudly with wrapped errors.
+func (c *Client) FetchObservations(ctx context.Context, query Query) ([]Observation, error) {
+	body, err := c.get(ctx, c.queryURL(query))
 	if err != nil {
 		return nil, err
 	}
@@ -129,16 +167,20 @@ func (c *Client) Fetch(ctx context.Context, spec Spec) ([]domain.Datapoint, erro
 		}
 	}
 
-	return c.parseCSV(spec, body)
+	observations, err := parseCSV(body)
+	if err != nil {
+		return nil, fmt.Errorf("eurostat: %s: %w", query.Dataset, err)
+	}
+	return observations, nil
 }
 
-// queryURL builds the synchronous SDMX-CSV data query for spec.
-func (c *Client) queryURL(spec Spec) string {
+// queryURL builds the synchronous SDMX-CSV data query for query.
+func (c *Client) queryURL(query Query) string {
 	q := url.Values{}
 	q.Set("format", "SDMX-CSV")
-	q.Set("startPeriod", spec.StartPeriod)
-	q.Set("endPeriod", spec.EndPeriod)
-	return fmt.Sprintf("%s/data/%s/%s?%s", c.baseURL, spec.Dataset, spec.Key, q.Encode())
+	q.Set("startPeriod", query.StartPeriod)
+	q.Set("endPeriod", query.EndPeriod)
+	return fmt.Sprintf("%s/data/%s/%s?%s", c.baseURL, query.Dataset, query.Key, q.Encode())
 }
 
 // get issues a GET and returns the body, mapping a non-2xx status to *APIError.
@@ -250,79 +292,75 @@ func asyncUUID(body []byte) (string, bool) {
 	return s, true
 }
 
-// parseCSV maps an SDMX-CSV body to datapoints using spec to label dimensions
-// in French. Columns are resolved by header name. A missing OBS_VALUE or
-// TIME_PERIOD column is schema drift and fails loudly; a row with an empty
-// OBS_VALUE is a suppressed observation and is skipped.
-func (c *Client) parseCSV(spec Spec, body []byte) ([]domain.Datapoint, error) {
-	r := csv.NewReader(strings.NewReader(string(body)))
-	header, err := r.Read()
+// parseCSV reads the observations of an SDMX-CSV body. A row with an empty OBS_VALUE is a
+// suppressed observation and is skipped.
+func parseCSV(body []byte) ([]Observation, error) {
+	rows, err := readRows(body)
 	if err != nil {
-		return nil, fmt.Errorf("eurostat: read csv header for %s: %w", spec.Dataset, err)
+		return nil, err
 	}
-	col := make(map[string]int, len(header))
-	for i, h := range header {
-		col[strings.TrimSpace(h)] = i
-	}
-	valueIdx, ok := col["OBS_VALUE"]
-	if !ok {
-		return nil, fmt.Errorf("eurostat: %s csv schema drift: no OBS_VALUE column in %v", spec.Dataset, header)
-	}
-	periodIdx, ok := col["TIME_PERIOD"]
-	if !ok {
-		return nil, fmt.Errorf("eurostat: %s csv schema drift: no TIME_PERIOD column in %v", spec.Dataset, header)
-	}
-	geoIdx, hasGeo := col["geo"]
-
-	queryURL := c.queryURL(spec)
-	var out []domain.Datapoint
-	for {
-		rec, err := r.Read()
-		if errors.Is(err, io.EOF) {
-			break
+	var observations []Observation
+	for _, row := range rows {
+		if row["OBS_VALUE"] == "" {
+			continue
 		}
+		observation, err := parseObservation(row)
 		if err != nil {
-			return nil, fmt.Errorf("eurostat: read csv row for %s: %w", spec.Dataset, err)
+			return nil, err
 		}
-
-		rawValue := strings.TrimSpace(field(rec, valueIdx))
-		if rawValue == "" {
-			continue // suppressed observation
-		}
-		figure, err := strconv.ParseFloat(rawValue, 64)
-		if err != nil {
-			return nil, fmt.Errorf("eurostat: %s OBS_VALUE %q: %w", spec.Dataset, rawValue, err)
-		}
-		period := strings.TrimSpace(field(rec, periodIdx))
-
-		geography := spec.GeographyLabel
-		if hasGeo {
-			if label, ok := geoLabels[field(rec, geoIdx)]; ok {
-				geography = label
-			}
-		}
-
-		out = append(out, domain.Datapoint{
-			SourceName: sourceName,
-			SourceURL:  queryURL,
-			Dataset:    spec.Dataset,
-			SeriesKey:  spec.Key,
-			Title:      spec.Title,
-			Geography:  geography,
-			Dimensions: spec.Dimensions,
-			Period:     period,
-			Figure:     figure,
-			Unit:       spec.Unit,
-		})
+		observations = append(observations, observation)
 	}
-	return out, nil
+	return observations, nil
 }
 
-// field returns the i-th record value, or "" when the record is shorter than
-// the header (a defensive guard against a ragged row).
-func field(rec []string, i int) string {
-	if i < 0 || i >= len(rec) {
+// readRows returns the rows of a CSV body, each keyed by column name. A missing OBS_VALUE or
+// TIME_PERIOD column is schema drift and fails loudly.
+func readRows(body []byte) ([]map[string]string, error) {
+	records, err := csv.NewReader(bytes.NewReader(body)).ReadAll()
+	if err != nil {
+		return nil, fmt.Errorf("read csv: %w", err)
+	}
+	if len(records) == 0 {
+		return nil, errors.New("empty csv")
+	}
+	header := records[0]
+	for _, required := range []string{"OBS_VALUE", "TIME_PERIOD"} {
+		if !slices.Contains(header, required) {
+			return nil, fmt.Errorf("csv schema drift: no %s column in %v", required, header)
+		}
+	}
+
+	rows := make([]map[string]string, 0, len(records)-1)
+	for _, record := range records[1:] {
+		row := make(map[string]string, len(header))
+		for i, column := range header {
+			row[column] = strings.TrimSpace(record[i])
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+func parseObservation(row map[string]string) (Observation, error) {
+	figure, err := strconv.ParseFloat(row["OBS_VALUE"], 64)
+	if err != nil {
+		return Observation{}, fmt.Errorf("OBS_VALUE %q: %w", row["OBS_VALUE"], err)
+	}
+	return Observation{
+		CountryCode: row["geo"],
+		Period:      row["TIME_PERIOD"],
+		Figure:      figure,
+		SeriesBreak: strings.Contains(row["OBS_FLAG"], "b"),
+		Updated:     isoDay(row["LAST UPDATE"]),
+	}, nil
+}
+
+// isoDay converts Eurostat's "22/05/26 11:00:00" to "2026-05-22", or to nothing when it is
+// not of that form: a figure is worth keeping without its update date.
+func isoDay(lastUpdate string) string {
+	updated, err := time.Parse("02/01/06 15:04:05", lastUpdate)
+	if err != nil {
 		return ""
 	}
-	return rec[i]
+	return updated.Format(time.DateOnly)
 }

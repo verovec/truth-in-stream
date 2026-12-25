@@ -4,13 +4,19 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/verovec/truth-in-stream/backend/internal/claimtype"
 	"github.com/verovec/truth-in-stream/backend/internal/config"
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/service"
+	"github.com/verovec/truth-in-stream/backend/internal/source"
 )
 
 func TestLiveAllowedOrigins(t *testing.T) {
@@ -104,17 +110,18 @@ func (stubVotingStore) LookupVotingRecords(context.Context, string, string, time
 func TestBuildRouterWebSearchKeyOptional(t *testing.T) {
 	political := config.Political{Enabled: true, RouterMinResults: 1}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	officialStats := newOfficialStats(http.DefaultTransport, logger)
 
 	t.Run("missing key degrades to the keyless packs", func(t *testing.T) {
 		t.Setenv("WEBSEARCH_API_KEY", "")
-		if _, err := buildRouter(political, stubVotingStore{}, logger); err != nil {
+		if _, err := buildRouter(political, officialStats, stubVotingStore{}, logger); err != nil {
 			t.Fatalf("buildRouter without a web-search key should degrade, not fail: %v", err)
 		}
 	})
 
 	t.Run("set key wires the web pack", func(t *testing.T) {
 		t.Setenv("WEBSEARCH_API_KEY", "test-token")
-		if _, err := buildRouter(political, stubVotingStore{}, logger); err != nil {
+		if _, err := buildRouter(political, officialStats, stubVotingStore{}, logger); err != nil {
 			t.Fatalf("buildRouter: %v", err)
 		}
 	})
@@ -122,8 +129,69 @@ func TestBuildRouterWebSearchKeyOptional(t *testing.T) {
 	t.Run("set key with malformed tuning fails fast", func(t *testing.T) {
 		t.Setenv("WEBSEARCH_API_KEY", "test-token")
 		t.Setenv("WEBSEARCH_TIMEOUT", "not-a-duration")
-		if _, err := buildRouter(political, stubVotingStore{}, logger); err == nil {
+		if _, err := buildRouter(political, officialStats, stubVotingStore{}, logger); err == nil {
 			t.Fatal("a malformed WEBSEARCH_TIMEOUT should fail fast")
+		}
+	})
+}
+
+// unemploymentOfFrance answers every Eurostat request with the same figure.
+type unemploymentOfFrance struct{}
+
+func (unemploymentOfFrance) RoundTrip(*http.Request) (*http.Response, error) {
+	body := io.NopCloser(strings.NewReader("TIME_PERIOD,OBS_VALUE,geo\n2023,7.4,FR\n"))
+	return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+}
+
+// TestBuildPoliticalConfigOffersTheOfficialIndicators guards the wiring between the catalog
+// and the classifier, which chooses among its names.
+func TestBuildPoliticalConfigOffersTheOfficialIndicators(t *testing.T) {
+	request := make(chan string, 1)
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		request <- string(body)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	t.Cleanup(model.Close)
+	t.Setenv("ANTHROPIC_BASE_URL", model.URL)
+	logger := slog.New(slog.DiscardHandler)
+	political, err := buildPoliticalConfig(t.Context(), config.VerifyPath{LLMSelection: config.LLMSelection{Provider: "anthropic"}, Enabled: true, APIKey: "sk-test"},
+		config.Political{Enabled: true, RouterMinResults: 1}, newOfficialStats(unemploymentOfFrance{}, logger), nil, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	political.Classifier.Classify(t.Context(), "le chômage est à 7,4 %")
+
+	body := <-request
+	for _, name := range []string{"taux de chômage des 15-24 ans", "Pays-Bas"} {
+		if !strings.Contains(body, name) {
+			t.Errorf("the classifier does not offer %q", name)
+		}
+	}
+}
+
+// TestBuildPoliticalConfigAnswersWithOfficialFigures guards the background read: without
+// it, the server would start and never give an official figure.
+func TestBuildPoliticalConfigAnswersWithOfficialFigures(t *testing.T) {
+	t.Setenv("WEBSEARCH_API_KEY", "")
+	t.Setenv("PRESS_API_KEY", "")
+	synctest.Test(t, func(t *testing.T) {
+		logger := slog.New(slog.DiscardHandler)
+		political, err := buildPoliticalConfig(t.Context(), config.VerifyPath{LLMSelection: config.LLMSelection{Provider: "anthropic"}, Enabled: true, APIKey: "sk-test"},
+			config.Political{Enabled: true, RouterMinResults: 1}, newOfficialStats(unemploymentOfFrance{}, logger), nil, logger)
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+
+		hints := map[string]string{source.HintIndicator: "taux de chômage", source.HintCountry: "France"}
+		evidence, err := political.Retriever.Retrieve(t.Context(), "le chômage est à 7,4 %", claimtype.Statistic, hints)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(evidence) != 1 || !strings.Contains(evidence[0].Passage, "2023 : 7,4") {
+			t.Errorf("evidence = %+v, want the official figure", evidence)
 		}
 	})
 }

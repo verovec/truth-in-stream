@@ -29,21 +29,20 @@ import (
 // Rationale come from the verifier. The credibility axis (Verdict) is derived from
 // Literal so the per-speaker score and the legacy verdict contract keep working.
 
-// PoliticalClassifier tags one atomic claim with its claim type so the political
-// path can route it to the right source family. It is the consumer-side port the
-// path depends on; the claimtype.Client satisfies it. It never errors: the
-// classifier degrades to a safe verifiable default on any model failure, so the
-// path always has a route.
+// PoliticalClassifier tags one atomic claim with its claim type, and the official
+// statistic that settles it, so the political path can route it to the right source
+// family. It is the consumer-side port the path depends on; the claimtype.Client
+// satisfies it. It never errors: the classifier degrades to a safe verifiable default on
+// any model failure, so the path always has a route.
 type PoliticalClassifier interface {
-	Classify(ctx context.Context, claim string) claimtype.Type
+	Classify(ctx context.Context, claim string) claimtype.Classification
 }
 
 // PoliticalRetriever routes one classified claim to its authoritative source
 // adapter(s) and returns the evidence passages the two-axis verifier reads. It is
 // the consumer-side port the political path depends on; the service Router
 // satisfies it. Hints carries optional structured selectors an adapter
-// understands; the live path supplies none today (nil), so a statistic routes on
-// its text alone.
+// understands, such as the official indicator of a statistic.
 type PoliticalRetriever interface {
 	Retrieve(ctx context.Context, claim string, ct claimtype.Type, hints map[string]string) ([]source.Evidence, error)
 }
@@ -122,9 +121,9 @@ func (vp *VerifyPath) scorePoliticalClaim(ctx context.Context, a *LiveAnalyzer, 
 	seg := pu.members[0].seg
 	unitText := combinedText(pu.members)
 
-	ct := vp.pol.Classifier.Classify(ctx, claim.Text)
+	classification := vp.pol.Classifier.Classify(ctx, claim.Text)
 
-	evidence, err := vp.routeRetrieve(ctx, claim.Text, ct)
+	evidence, err := vp.routeRetrieve(ctx, claim.Text, classification)
 	if err != nil {
 		if ctx.Err() == nil {
 			vp.logger.ErrorContext(ctx, "political routing failed", slog.String("claim_id", claim.ClaimID), slog.Any("err", err))
@@ -200,9 +199,9 @@ func (vp *VerifyPath) scorePoliticalClaim(ctx context.Context, a *LiveAnalyzer, 
 // honest unverifiable/knowledge outcome, mirroring the credibility no-evidence
 // case. Only reached on the political path (vp.political()).
 func (vp *VerifyPath) resolvePoliticalClaimBatch(ctx context.Context, claim AtomicClaim, ret retrieved) BatchClaimResult {
-	ct := vp.pol.Classifier.Classify(ctx, claim.Text)
+	classification := vp.pol.Classifier.Classify(ctx, claim.Text)
 
-	evidence, err := vp.routeRetrieve(ctx, claim.Text, ct)
+	evidence, err := vp.routeRetrieve(ctx, claim.Text, classification)
 	if err != nil {
 		if ctx.Err() == nil {
 			vp.logger.ErrorContext(ctx, "batch political routing failed", slog.String("claim_id", claim.ClaimID), slog.Any("err", err))
@@ -333,12 +332,15 @@ func citationsFromEvidence(cits []EvidenceCitation, evidence []source.Evidence) 
 	return out
 }
 
-// routeRetrieve classifies-then-routes one claim under the fast deadline (routing
+// routeRetrieve routes one classified claim under the fast deadline (routing
 // is the path's retrieval tier). It returns the routed evidence the verifier reads.
-func (vp *VerifyPath) routeRetrieve(ctx context.Context, claim string, ct claimtype.Type) ([]source.Evidence, error) {
+func (vp *VerifyPath) routeRetrieve(ctx context.Context, claim string, classification claimtype.Classification) ([]source.Evidence, error) {
 	fastCtx, cancel := context.WithTimeout(ctx, vp.fastDeadline)
 	defer cancel()
-	return vp.pol.Retriever.Retrieve(fastCtx, claim, ct, nil)
+	return vp.pol.Retriever.Retrieve(fastCtx, claim, classification.Type, map[string]string{
+		source.HintIndicator: classification.Indicator,
+		source.HintCountry:   classification.Country,
+	})
 }
 
 // verifyPolitical runs the two-axis verifier under the verify pool, returning
