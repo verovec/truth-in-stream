@@ -61,6 +61,30 @@ func validMatchCfg() config.Match {
 	}
 }
 
+func TestPreanalysisEngineNamesTheRetrievalModels(t *testing.T) {
+	voyage := config.Embedding{APIKey: "key", Model: "voyage-4-large"}
+	local := config.Embedding{LocalURL: "http://embedding-server:8080", Model: "voyage-4-large"}
+	reranks := config.Rerank{Enabled: true, APIKey: "key", Model: "rerank-2.5"}
+	tests := []struct {
+		name          string
+		embedding     config.Embedding
+		rerank        config.Rerank
+		wantEmbedding string
+		wantRerank    string
+	}{
+		{name: "Voyage", embedding: voyage, rerank: reranks, wantEmbedding: "voyage-4-large", wantRerank: "rerank-2.5"},
+		{name: "local, not reranked", embedding: local, rerank: config.Rerank{Model: "rerank-2.5"}, wantEmbedding: config.LocalEmbeddingModel},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := preanalysisEngine(config.Transcription{}, config.Preanalysis{}, tt.embedding, config.VerifyPath{}, config.Political{}, config.FinalGate{}, config.Match{}, tt.rerank)
+			if engine.EmbeddingModel != tt.wantEmbedding || engine.RerankModel != tt.wantRerank {
+				t.Errorf("engine = %+v, want embedding %q and rerank %q", engine, tt.wantEmbedding, tt.wantRerank)
+			}
+		})
+	}
+}
+
 func TestBuildVerifyMatcherInactiveReturnsFallback(t *testing.T) {
 	t.Parallel()
 	fallback := stubSegmentMatcher{}

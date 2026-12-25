@@ -76,7 +76,7 @@ func main() {
 
 func run(logger *slog.Logger) error {
 	refresh := flag.Bool("refresh", false, "regenerate the embedding cache from fixtures, then exit")
-	offline := flag.Bool("offline", false, "with -refresh, fill the cache with deterministic placeholder vectors instead of calling Voyage (no API key); has no effect when seeding, which is always offline")
+	offline := flag.Bool("offline", false, "with -refresh, fill the cache with deterministic placeholder vectors instead of real ones (no API key); has no effect when seeding, which is always offline")
 	doClaims := flag.Bool("claims", false, "seed curated claims")
 	doWiki := flag.Bool("wiki", false, "seed the Wikipedia evidence subset")
 	doVideos := flag.Bool("videos", false, "seed the curated sample videos (records plus best-effort media)")
@@ -106,7 +106,7 @@ func run(logger *slog.Logger) error {
 
 // refreshCache re-embeds every fixture document text from scratch and writes the
 // cache file. With -offline it uses deterministic placeholder vectors; otherwise
-// it calls Voyage and requires EMBEDDING_API_KEY.
+// it calls the local embedding server or Voyage.
 func refreshCache(ctx context.Context, logger *slog.Logger, seedDir, cachePath string, offline bool) error {
 	model := config.EmbeddingModel()
 	filler, err := refreshFiller(offline)
@@ -135,8 +135,8 @@ func refreshCache(ctx context.Context, logger *slog.Logger, seedDir, cachePath s
 }
 
 // refreshFiller builds the embedder a refresh fills the cache with: the
-// deterministic placeholder offline, or a real Voyage client otherwise.
-func refreshFiller(offline bool) (embed.Filler, error) {
+// deterministic placeholder offline, or the configured provider otherwise.
+func refreshFiller(offline bool) (embed.Embedder, error) {
 	if offline {
 		return embed.NewDeterministic(domain.EmbeddingDim), nil
 	}
@@ -144,7 +144,7 @@ func refreshFiller(offline bool) (embed.Filler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return embed.New(embed.Config{APIKey: emb.APIKey, Model: emb.Model, Dim: emb.Dim}), nil
+	return embed.NewEmbedder(emb, nil), nil
 }
 
 // documentTexts returns every fixture text that needs an embedding: the curated
@@ -288,7 +288,7 @@ func cacheMissHint(err error, model string) error {
 		cause += fmt.Sprintf(" (unset EMBEDDING_MODEL to use the default %q)", config.DefaultEmbeddingModel)
 	}
 	return fmt.Errorf("%w\nno committed embedding for that fixture under model %q: %s - "+
-		"run `make refresh-embeddings` (needs a valid EMBEDDING_API_KEY) to rebuild the cache", err, model, cause)
+		"run `make refresh-embeddings` (needs a valid EMBEDDING_API_KEY or the local embedding server) to rebuild the cache", err, model, cause)
 }
 
 func seedClaims(ctx context.Context, logger *slog.Logger, store *postgres.Store, embedder *embed.Cached, seedDir string) error {

@@ -258,6 +258,26 @@ func TestLoadEmbedding(t *testing.T) {
 			want: Embedding{APIKey: "k", Model: "voyage-4", Dim: domain.EmbeddingDim},
 		},
 		{
+			name: "local embedding server needs no api key",
+			env:  map[string]string{"EMBEDDING_API_KEY": "", "EMBEDDING_LOCAL_URL": "http://embedding-server:8080"},
+			want: Embedding{LocalURL: "http://embedding-server:8080", Model: "voyage-4-large", Dim: domain.EmbeddingDim},
+		},
+		{
+			name:    "local embedding server address with a path rejected",
+			env:     map[string]string{"EMBEDDING_LOCAL_URL": "http://embedding-server:8080/v1"},
+			wantErr: true,
+		},
+		{
+			name:    "local embedding server address with a trailing space rejected",
+			env:     map[string]string{"EMBEDDING_LOCAL_URL": "http://embedding-server:8080 "},
+			wantErr: true,
+		},
+		{
+			name:    "local embedding server address without a scheme rejected",
+			env:     map[string]string{"EMBEDDING_LOCAL_URL": "embedding-server:8080"},
+			wantErr: true,
+		},
+		{
 			name: "matching dimension accepted",
 			env:  map[string]string{"EMBEDDING_API_KEY": "k", "EMBEDDING_DIM": "1024"},
 			want: Embedding{APIKey: "k", Model: "voyage-4-large", Dim: domain.EmbeddingDim},

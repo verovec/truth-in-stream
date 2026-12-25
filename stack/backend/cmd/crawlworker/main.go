@@ -1,11 +1,11 @@
 // Command crawlworker drains self-contained chunk jobs from the crawl queue,
-// embeds each chunk's text through the Voyage API, and upserts the chunk
+// embeds each chunk's text through the embedding API, and upserts the chunk
 // (content + vector) straight into the live wiki corpus. It is a long-running
 // consumer with no HTTP surface: running several replicas scales throughput, the
 // broker delivers higher-priority chunks first, and a graceful SIGTERM lets
 // in-flight work finish or be requeued. The broker comes from RABBITMQ_URL, the
-// database from DATABASE_URL, embeddings from the Voyage API (EMBEDDING_API_KEY);
-// CRAWL_WORKER_* tunes concurrency and retries.
+// database from DATABASE_URL, embeddings from the embedding API
+// (EMBEDDING_LOCAL_URL or EMBEDDING_API_KEY); CRAWL_WORKER_* tunes concurrency and retries.
 package main
 
 import (
@@ -109,19 +109,14 @@ func run(logger *slog.Logger) error {
 	return nil
 }
 
-// newEmbedder builds the Voyage embedding client wrapped in the shared retry and
+// newEmbedder builds the embedding client wrapped in the shared retry and
 // rate-limit decorators, identical to the embedworker so transient-fault handling
 // is reused rather than reimplemented. The rate limiter sits beneath the retry
 // decorator so every attempt is paced.
 func newEmbedder(logger *slog.Logger, p config.Embedding, w config.EmbedWorker) *embed.RetryClient {
 	return embed.WithRetry(
 		embed.WithRateLimit(
-			embed.New(embed.Config{
-				APIKey:     p.APIKey,
-				Model:      p.Model,
-				Dim:        p.Dim,
-				HTTPClient: &http.Client{Timeout: w.HTTPTimeout},
-			}),
+			embed.NewEmbedder(p, &http.Client{Timeout: w.HTTPTimeout}),
 			w.RequestsPerMinute,
 		),
 		embed.RetryConfig{MaxAttempts: w.EmbedMaxRetries, BaseDelay: embedRetryBaseDelay, MaxDelay: embedRetryMaxDelay, Logger: logger},

@@ -2,7 +2,8 @@
 
 truth-in-stream is a monorepo: the application code lives under `stack/`, the operator tooling under
 `scripts/` and the `Makefile`, the local stack in `docker-compose.yml` (plus
-`docker-compose.ingest.yml` for the ingestion fleet). Production runs on AWS from
+`docker-compose.local-embeddings.yml` to embed without Voyage, and `docker-compose.ingest.yml` for
+the ingestion fleet). Production runs on AWS from
 `stack/terraform`. This page describes the shape of the code and the flow of a claim; the
 operational detail lives in [`infrastructure.md`](infrastructure.md) and
 [`configuration.md`](configuration.md).
@@ -26,7 +27,7 @@ stack/
     internal/service        use cases, no HTTP types: live session, routing, verification, documents
     internal/store          data access: sqlc-generated queries (store/db), Postgres, analysis cache
     internal/transcribe     AssemblyAI Universal-3 Pro streaming client
-    internal/embed          Voyage embeddings (voyage-4-large, 1024 dims)
+    internal/embed          Voyage or local embeddings (Voyage 4 family, 1024 dims)
     internal/llm            LLM providers behind one interface (Anthropic, DeepSeek, Gemini)
     internal/source         evidence sources: statistics, voting records, press, web search
     internal/verify         the evidence-grounded verifier, including the political path
@@ -64,10 +65,11 @@ Live streams and imported videos share one streaming path; there is no batch tra
    realtime WebSocket (`TRANSCRIPTION_API_KEY`), the single transcriber.
 3. **Claim detection**: a check-worthiness gate keeps the factual statements, which are decomposed
    into atomic claims and typed (statistic, voting record, attribution, causal claim).
-4. **Retrieval**: the claim is embedded with Voyage `voyage-4-large` (`input_type=query`) and
-   searched with pgvector (`halfvec(1024)`, HNSW cosine) over the curated claims and the Wikipedia
-   evidence chunks. A near-identical curated claim is a fast path: its verdict is reused without an
-   LLM call. Typed claims are routed to the authoritative source for their type (INSEE and Eurostat
+4. **Retrieval**: the claim is embedded with Voyage `voyage-4-large` (`input_type=query`), or
+   `voyage-4-nano` on the machine with `docker-compose.local-embeddings.yml`, and searched with
+   pgvector (`halfvec(1024)`, HNSW cosine) over the curated claims and the Wikipedia evidence
+   chunks. A near-identical curated claim is a fast path: its verdict is reused without an LLM call.
+   Typed claims are routed to the authoritative source for their type (INSEE and Eurostat
    statistics, the Assemblee and Senat voting records, press and web search through Brave); see
    [`fact-check-sources.md`](fact-check-sources.md).
 5. **Verification**: the LLM verifier derives a verdict from the retrieved evidence. An optional
@@ -127,6 +129,7 @@ The full data dictionary is in `.claude/skills/data-map/SKILL.md`; ground truth 
 | `minio`, `minio-init` | MinIO and its bucket bootstrap | 9000, 9001 | none |
 | `rabbitmq` | `rabbitmq:3.13-management` | 5672, 15672 | none |
 | `scheduler`, `tvcapture` | backend image, `cmd/scheduler` and `cmd/tvcapture` | | none |
+| `embedding-server` | `stack/ml/embedding-server`, only with `docker-compose.local-embeddings.yml` | | none |
 | `embedworker`, `crawlworker` | backend image | | `wiki` |
 | `factcheckworker` / `scrutinsworker` | backend image | | `factcheck` / `scrutins` |
 | `wiki-populate`, `wiki-cluster`, `wiki-verify`, `wiki-reset`, `stats-ingest`, `factcheckcrawl`, `scrutinscrawl` | backend image, one-shots | | `tools` |
@@ -154,6 +157,7 @@ interpolates it. The essentials:
 | `DATABASE_URL` | compose sets a dev value | Postgres + pgvector connection string |
 | `TRANSCRIPTION_API_KEY` | empty | AssemblyAI key, needed only for live analysis |
 | `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` | empty / `voyage-4-large` | Voyage key and model, needed for live query embedding and ingestion; seeding is offline |
+| `EMBEDDING_LOCAL_URL` | empty; `docker-compose.local-embeddings.yml` sets it | Local embedding server, used instead of Voyage when set |
 | `LLM_PROVIDER` and the provider keys | empty | The verifier's LLM (`DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, ...) |
 | `REDIS_URL` / `ANALYSIS_CACHE_TTL` | compose wires `redis` / `24h` | Analysis cache for instant replay |
 | `KEYCLOAK_ISSUER` / `KEYCLOAK_CLIENT_ID` | the local realm | OIDC issuer and client |

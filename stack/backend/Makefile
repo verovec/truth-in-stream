@@ -57,7 +57,7 @@ lambda-mqmetrics: ## Build the mqmetrics lambda bootstrap (provided.al2023, arm6
 lambda-workerlifecycle: ## Build the worker-lifecycle lambda bootstrap (provided.al2023, arm64) for terraform to package and deploy
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o build/workerlifecycle/bootstrap ./cmd/workerlifecycle
 
-ingest: ## Embed and upsert the seed claims (needs DATABASE_URL and EMBEDDING_API_KEY)
+ingest: ## Embed and upsert the seed claims (needs DATABASE_URL, and EMBEDDING_LOCAL_URL or EMBEDDING_API_KEY)
 	go run ./cmd/ingest
 
 stats-ingest: ## Fetch the curated statistical series (Eurostat + interior-ministry CSV + INSEE), render French passages, upsert them un-embedded into the live corpus, and publish one embed job per passage to the broker; the embedworker fleet fills the vectors in place (bulk-into-live, no inline Voyage call). Idempotent, sources need no key (optional INSEE_API_KEY from env; needs DATABASE_URL and RABBITMQ_URL)
@@ -69,7 +69,7 @@ seed: ## Load the local dataset (claims, wiki, sample videos) offline from the c
 scrutins-ingest: ## Bulk-ingest Assemblee Nationale open-data scrutins into the voting-record store; idempotent (DATABASE_URL; SCRUTINS_DIR = unzipped Scrutins.json.zip)
 	go run ./cmd/scrutinsingest -dir=$(SCRUTINS_DIR)
 
-refresh-embeddings: ## Regenerate the committed embedding cache from fixtures via Voyage (needs EMBEDDING_API_KEY)
+refresh-embeddings: ## Regenerate the committed embedding cache from fixtures (needs EMBEDDING_LOCAL_URL or EMBEDDING_API_KEY)
 	go run ./cmd/seed -refresh
 
 wikisync: ## Download and ingest the Wikipedia corpus (WIKI_CORPUS, DATABASE_URL)

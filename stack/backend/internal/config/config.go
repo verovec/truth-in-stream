@@ -27,6 +27,9 @@ import (
 // cache miss (the failure this card fixed).
 const DefaultEmbeddingModel = "voyage-4-large"
 
+// LocalEmbeddingModel is the model the local embedding server runs.
+const LocalEmbeddingModel = "voyage-4-nano"
+
 // defaultTranscriptionModel is the AssemblyAI Universal-3 Pro streaming model.
 // AssemblyAI is the sole speech-to-text provider: live streams and imported
 // videos alike are transcribed over its realtime diarizing WebSocket.
@@ -171,12 +174,27 @@ func Load() (Config, error) {
 	}, nil
 }
 
-// Embedding holds the configuration for the Voyage embedding provider.
+// Embedding holds the configuration of the embedding provider: the local embedding
+// server when LocalURL is set, Voyage (with APIKey) otherwise.
 type Embedding struct {
-	APIKey string
-	Model  string
-	Dim    int
+	LocalURL string
+	APIKey   string
+	Model    string
+	Dim      int
 }
+
+// UsedModel names the model that embeds: LocalEmbeddingModel on the local server,
+// Model otherwise.
+func (e Embedding) UsedModel() string {
+	if e.LocalURL != "" {
+		return LocalEmbeddingModel
+	}
+	return e.Model
+}
+
+// localURLPattern is the shape of EMBEDDING_LOCAL_URL: a scheme, a host and a
+// port, to which the client adds its path.
+var localURLPattern = regexp.MustCompile(`^https?://[\w.-]+(:\d+)?$`)
 
 // EmbeddingModel resolves the embedding model name from the environment:
 // EMBEDDING_MODEL when set, otherwise DefaultEmbeddingModel. It needs no API key
@@ -188,19 +206,23 @@ func EmbeddingModel() string {
 }
 
 // LoadEmbedding reads the embedding provider configuration from the
-// environment. EMBEDDING_API_KEY is required; the model defaults to
-// voyage-4-large and the dimension is pinned to the claim store's EmbeddingDim. An
-// EMBEDDING_DIM that disagrees with the pinned dimension is a fatal
-// misconfiguration rather than a silent re-ingest hazard.
+// environment. EMBEDDING_LOCAL_URL selects the local embedding server; without it,
+// EMBEDDING_API_KEY is required. The model defaults to voyage-4-large and the
+// dimension is pinned to the claim store's EmbeddingDim. An EMBEDDING_DIM that
+// disagrees with the pinned dimension is a fatal misconfiguration rather than a
+// silent re-ingest hazard.
 func LoadEmbedding() (Embedding, error) {
-	apiKey, err := requireEnv("EMBEDDING_API_KEY")
-	if err != nil {
-		return Embedding{}, err
-	}
 	e := Embedding{
-		APIKey: apiKey,
-		Model:  EmbeddingModel(),
-		Dim:    domain.EmbeddingDim,
+		LocalURL: os.Getenv("EMBEDDING_LOCAL_URL"),
+		APIKey:   os.Getenv("EMBEDDING_API_KEY"),
+		Model:    EmbeddingModel(),
+		Dim:      domain.EmbeddingDim,
+	}
+	if e.LocalURL == "" && e.APIKey == "" {
+		return Embedding{}, errors.New("config: EMBEDDING_API_KEY is required, unless EMBEDDING_LOCAL_URL is set (see `make up-local-embeddings`)")
+	}
+	if e.LocalURL != "" && !localURLPattern.MatchString(e.LocalURL) {
+		return Embedding{}, fmt.Errorf("config: EMBEDDING_LOCAL_URL %q must look like http://host:port, without a path", e.LocalURL)
 	}
 	if raw := os.Getenv("EMBEDDING_DIM"); raw != "" {
 		dim, err := strconv.Atoi(raw)
@@ -2258,7 +2280,7 @@ func isQueueVersion(v string) bool {
 // timeout is ample and a concurrency of 4 keeps a single replica well under
 // Voyage's per-key limits while the fleet scales by replica count. A delivery is
 // tried five times before it is dropped with a log, and the embedder retries a
-// transient Voyage 429 or timeout six times within each of those attempts.
+// transient failure six times within each of those attempts.
 const (
 	defaultEmbedWorkerConcurrency       = 4
 	defaultEmbedWorkerBatchSize         = 128
@@ -2278,10 +2300,10 @@ const (
 // in one Voyage call (capped at Voyage's per-request input limit) and BatchWait
 // bounds how long a partial batch waits for more before it is sent anyway, so a
 // quiet queue still drains; MaxAttempts is the per-job delivery budget before a
-// persistent failure is dropped with a log; HTTPTimeout bounds each Voyage
+// persistent failure is dropped with a log; HTTPTimeout bounds each embedding
 // request; RequestsPerMinute optionally paces outbound requests onto a tier's
 // budget (0 = unpaced); EmbedMaxRetries is the embedder's internal retry count
-// for a transient Voyage 429 or network timeout.
+// for a transient failure (see embed.RetryClient).
 // MaxBatchTokens caps a batch's estimated token count so a provider call stays
 // under Voyage's per-request token ceiling; an over-budget batch is split before
 // the call rather than failing it.

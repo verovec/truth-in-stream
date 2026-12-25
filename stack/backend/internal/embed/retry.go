@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/rand/v2"
 	"net"
@@ -25,20 +26,19 @@ type RetryConfig struct {
 	Logger      *slog.Logger
 }
 
-// docEmbedder is the document-embedding surface RetryClient decorates; *Client
-// satisfies it. Keeping it unexported keeps the decorator's seam internal while
-// callers still pass a concrete *Client.
+// docEmbedder is the document-embedding surface RetryClient decorates; every
+// Embedder satisfies it. Keeping it unexported keeps the decorator's seam
+// internal.
 type docEmbedder interface {
 	EmbedDocuments(ctx context.Context, texts []string) ([][]float32, error)
 }
 
 // RetryClient decorates a document embedder with exponential backoff on
-// transient failures: Voyage rate-limit (HTTP 429) responses and network
-// timeouts (a single slow request must not abort a long resumable run). Every
-// other error - including other 4xx and 5xx statuses - is returned immediately,
-// since only throttling and timeouts are safely retriable for an idempotent
-// embed without risking a wrong-cause retry. Cancellation or expiry of the
-// caller's context outranks any retry and is surfaced at once.
+// transient failures: Voyage rate-limit (HTTP 429) responses, network timeouts
+// (a single slow request must not abort a long resumable run), and a server that
+// is down or failing (the local one may be restarting). Every other error -
+// including other 4xx statuses - is returned immediately. Cancellation or expiry
+// of the caller's context outranks any retry and is surfaced at once.
 type RetryClient struct {
 	inner  docEmbedder
 	cfg    RetryConfig
@@ -72,7 +72,7 @@ func WithRetry(inner docEmbedder, cfg RetryConfig) *RetryClient {
 }
 
 // EmbedDocuments calls the wrapped embedder, retrying on transient failures
-// (rate-limit responses and network timeouts) until it succeeds, the attempts
+// (rate-limit responses, timeouts, and server failures) until it succeeds, the attempts
 // are exhausted, or the context is canceled.
 func (r *RetryClient) EmbedDocuments(ctx context.Context, texts []string) ([][]float32, error) {
 	var lastErr error
@@ -122,6 +122,8 @@ func retryReason(err error) string {
 		return "rate_limited"
 	case isTimeout(err):
 		return "timeout"
+	case isServerFailure(err):
+		return "server_failure"
 	default:
 		return "unknown"
 	}
@@ -180,10 +182,11 @@ func (r *RetryClient) backoff(attempt int) time.Duration {
 }
 
 // isRetriable reports whether err is a transient failure worth another attempt:
-// a Voyage rate-limit response or a network timeout. The embed call is
-// idempotent, so retrying a timeout risks only wasted spend, never bad data.
+// a Voyage rate-limit response or a server failure, timeouts included. The embed
+// call is idempotent, so retrying a timeout risks only wasted spend, never bad
+// data.
 func isRetriable(err error) bool {
-	return isRateLimited(err) || isTimeout(err)
+	return isRateLimited(err) || isServerFailure(err)
 }
 
 // isRateLimited reports whether err is a Voyage 429 response.
@@ -201,6 +204,19 @@ func isRateLimited(err error) bool {
 func isTimeout(err error) bool {
 	var netErr net.Error
 	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+// isServerFailure reports whether the server is down or failing: a 5xx response,
+// a response cut short, or any network error, timeouts included. http.Client
+// reports a permanent failure, such as an invalid certificate, as a network error
+// too: it is retried as well, and still surfaces once the attempts run out.
+func isServerFailure(err error) bool {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.StatusCode >= http.StatusInternalServerError
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // sleep waits for d or until ctx is canceled, returning the context error in

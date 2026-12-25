@@ -8,8 +8,9 @@ lives under `stack/`.
 - Backend: Go (stdlib net/http service) - `stack/backend`
 - Infra: Terraform on AWS, region `eu-west-3`, directory-per-env - `stack/terraform`
 - Data: Postgres + pgvector (vector store, `DATABASE_URL`) + embeddings via Voyage AI `voyage-4-large`
-  API (`EMBEDDING_API_KEY`), index pinned to 1024 dims (`halfvec(1024)`, HNSW cosine). Same model
-  for ingest (`input_type=document`) and query (`input_type=query`)
+  API (`EMBEDDING_API_KEY`), or `voyage-4-nano` in `stack/ml/embedding-server` when
+  `EMBEDDING_LOCAL_URL` is set (same vector space). Index pinned to 1024 dims (`halfvec(1024)`,
+  HNSW cosine). Same model for ingest (`input_type=document`) and query (`input_type=query`)
 - Speech-to-text: AssemblyAI Universal-3 Pro streaming (`TRANSCRIPTION_API_KEY`), the single
   transcriber. Live streams and imported videos alike stream their audio over its realtime
   diarizing WebSocket; there is no batch transcription path.

@@ -299,7 +299,7 @@ func run(logger *slog.Logger) error {
 
 	health := service.NewHealthChecker(pgStore)
 
-	embedder := embed.New(embed.Config{APIKey: embedding.APIKey, Model: embedding.Model, Dim: embedding.Dim})
+	embedder := embed.NewEmbedder(embedding, nil)
 	matcherOpts, err := buildMatcherOpts(rerankCfg, logger)
 	if err != nil {
 		return err
@@ -496,7 +496,7 @@ func run(logger *slog.Logger) error {
 	videoAnalyzer, err := service.NewVideoAnalyzer(pgStore, videoAudioStreamer{extractor: audioExtractor, media: internalDownloadPresigner{store: mediaStore}}, liveAnalyzer, storedAnalysisPersister, service.VideoAnalyzerConfig{
 		Timeout:       preanalysisCfg.RunTimeout,
 		MaxConcurrent: preanalysisCfg.MaxConcurrent,
-		Engine:        preanalysisEngine(transcription, preanalysisCfg, verifyPathCfg, politicalCfg, finalGateCfg, matchCfg),
+		Engine:        preanalysisEngine(transcription, preanalysisCfg, embedding, verifyPathCfg, politicalCfg, finalGateCfg, matchCfg, rerankCfg),
 		AfterComplete: afterAnalysis,
 	}, logger)
 	if err != nil {
@@ -1138,11 +1138,15 @@ func (s videoAudioStreamer) Stream(ctx context.Context, video domain.Video) (ser
 // relevant configuration change before re-analysing. The verify fields are
 // recorded only when the verify path is active; otherwise the run's verdicts
 // come from the legacy borrow-by-similarity path and the fields stay empty.
-func preanalysisEngine(transcription config.Transcription, pre config.Preanalysis, verifyCfg config.VerifyPath, political config.Political, gate config.FinalGate, match config.Match) service.EngineMetadata {
+func preanalysisEngine(transcription config.Transcription, pre config.Preanalysis, embedding config.Embedding, verifyCfg config.VerifyPath, political config.Political, gate config.FinalGate, match config.Match, rerankCfg config.Rerank) service.EngineMetadata {
 	engine := service.EngineMetadata{
 		TranscriberModel: transcription.Model,
 		PacingFactor:     pre.PacingFactor,
 		HybridSearch:     match.HybridSearch,
+		EmbeddingModel:   embedding.UsedModel(),
+	}
+	if rerankCfg.Active() {
+		engine.RerankModel = rerankCfg.Model
 	}
 	if !verifyCfg.Active() {
 		return engine

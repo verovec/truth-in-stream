@@ -56,7 +56,7 @@ func (timeoutErr) Temporary() bool { return true }
 // request times out: a *url.Error wrapping a timeout, wrapped again by the
 // client's "do request" annotation.
 func voyageTimeout() error {
-	return fmt.Errorf("voyage: do request: %w", &url.Error{
+	return fmt.Errorf("embed: do request: %w", &url.Error{
 		Op:  "Post",
 		URL: "https://api.voyageai.com/v1/embeddings",
 		Err: timeoutErr{},
@@ -173,6 +173,51 @@ func TestRetryDoesNotRetryArbitraryError(t *testing.T) {
 			t.Errorf("calls = %d, want 1 (an arbitrary error is not retried)", f.calls)
 		}
 	})
+}
+
+func TestRetryWaitsForAFailingServer(t *testing.T) {
+	stopped := httptest.NewServer(http.NotFoundHandler())
+	stopped.Close()
+
+	tests := []struct {
+		name      string
+		serverURL string
+	}{
+		{name: "no response", serverURL: stopped.URL},
+		{name: "server error", serverURL: startServer(t, func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusInternalServerError)
+		})},
+		{name: "response cut short", serverURL: startServer(t, func(w http.ResponseWriter) {
+			_, _ = w.Write([]byte(`{"data":[{"embedding":[0.1`))
+		})},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, failure := NewLocal(tc.serverURL, localTestDim, nil).EmbedDocuments(t.Context(), []string{"x"})
+			if failure == nil {
+				t.Fatal("the failing server must return an error")
+			}
+			synctest.Test(t, func(t *testing.T) {
+				recovering := &fakeDoc{failTimes: 2, failErr: failure}
+				if _, err := WithRetry(recovering, testRetryConfig()).EmbedDocuments(t.Context(), []string{"x"}); err != nil {
+					t.Fatalf("EmbedDocuments: %v", err)
+				}
+				if recovering.calls != 3 {
+					t.Errorf("got %d calls, want 3", recovering.calls)
+				}
+				if reason := retryReason(failure); reason != "server_failure" {
+					t.Errorf("logged reason = %q, want server_failure", reason)
+				}
+			})
+		})
+	}
+}
+
+func startServer(t *testing.T, respond func(http.ResponseWriter)) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { respond(w) }))
+	t.Cleanup(server.Close)
+	return server.URL
 }
 
 func TestRetryRecoversFromTransientTimeout(t *testing.T) {

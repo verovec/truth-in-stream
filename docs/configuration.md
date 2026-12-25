@@ -14,8 +14,9 @@ tuning knobs lives in `stack/backend/internal/config`. The essentials:
 | `REDIS_URL` | no (compose wires the local `redis` service) | Analysis-cache connection (`redis://` or `rediss://`). Set and reachable -> completed imported/uploaded videos replay instantly; empty, invalid, or unreachable -> silent no-op (normal live pipeline). May carry credentials, so it is never logged |
 | `ANALYSIS_CACHE_TTL` | no (default `24h`) | Lifetime of a cached completed analysis; on expiry the video re-analyses through the live pipeline |
 | `TRANSCRIPTION_API_KEY` | yes (live only) | AssemblyAI key. `u3-rt-pro` streaming is the single transcriber for live streams and imported videos. Not used by the offline demo |
-| `EMBEDDING_API_KEY` | no for seeding | Voyage `voyage-4-large`. Seeding is offline; needed only for live query embedding, `make refresh-embeddings`, or wiki ingestion |
-| `EMBEDDING_MODEL` | no (default `voyage-4-large`) | Must match between ingest and query (different models = different vector spaces); pinned to 1024 dims. Changing it requires `make refresh-embeddings` |
+| `EMBEDDING_API_KEY` | no for seeding | Voyage `voyage-4-large`. Seeding is offline; needed only for live query embedding, `make refresh-embeddings`, or wiki ingestion, and not at all with [local embeddings](../stack/ml/embedding-server/README.md) (`make up-local-embeddings`) |
+| `EMBEDDING_LOCAL_URL` | no (set by `docker-compose.local-embeddings.yml`) | Address of the local embedding server, used instead of Voyage. Compose does not read it from `.env`: set `COMPOSE_FILE` there, as `.env.example` shows |
+| `EMBEDDING_MODEL` | no (default `voyage-4-large`) | Voyage model, not read with local embeddings. Must match between ingest and query (different models = different vector spaces); pinned to 1024 dims. Changing it requires `make refresh-embeddings` |
 | `KEYCLOAK_ISSUER` / `KEYCLOAK_CLIENT_ID` | no (default the local realm) | Keycloak OIDC issuer and authorized party. The `/api` subtree is gated on the verified Keycloak identity in every environment |
 | `LEGACY_PASSWORD_LOGIN` | no (default off) | Re-enables the retired password-session login (`/api/login` + `/api/logout`) for an environment that has no Keycloak yet. Off in dev and production; see [Authentication](#authentication-keycloak-identity-gate) |
 | `AUTH_EMAIL` / `AUTH_PASSWORD_HASH` / `SESSION_SECRET` | only when `LEGACY_PASSWORD_LOGIN=true` | Legacy operator login (single user), argon2id hash, and HMAC session key (>= 32 bytes). Not read when the legacy login is off |
@@ -77,8 +78,8 @@ After a pre-analysis completes, a post-analysis step names the diarized speakers
 
 The verdicts a pre-analysis stores are produced by whatever fact-check path is configured at run
 time (the `FACTCHECK_VERIFY_*` and `FACTCHECK_POLITICAL` variables above), and each stored result
-carries an `engine` fingerprint (transcriber model, verifier provider and model, retrieval
-posture, pacing) so the operator can see what produced it before deciding to re-analyse.
+carries an `engine` fingerprint (transcriber, embedding and rerank models, verifier provider and
+model, retrieval posture, pacing) so the operator can see what produced it before deciding to re-analyse.
 
 Two operational characteristics to know:
 
@@ -460,10 +461,11 @@ results) from a committed embedding cache. Manage it with one-command targets:
 | `make reset-hard` | Discard the Postgres volume and rebuild from scratch |
 | `make seed` | Reseed every dataset; idempotent |
 | `make seed-claims` / `make seed-wiki` / `make seed-videos` | Seed one dataset for targeted testing |
-| `make refresh-embeddings` | Regenerate the committed embedding cache from fixtures via Voyage (needs `EMBEDDING_API_KEY`) |
+| `make refresh-embeddings` | Regenerate the committed embedding cache from fixtures (needs `EMBEDDING_API_KEY` or local embeddings) |
 
 The shipped cache holds deterministic placeholder vectors, so a full reseed is offline and
-deterministic; `make refresh-embeddings` swaps in real `voyage-4-large` vectors once you have a key.
+deterministic; `make refresh-embeddings` swaps in real vectors once you have a key, or
+with local embeddings.
 A soft `make reset` rebuilds the schema without restarting the backend, so the sample-video gallery
 (upserted on startup by `VideoService.EnsureSamples`) is empty until `docker compose restart backend`
 or a `make reset-hard`.

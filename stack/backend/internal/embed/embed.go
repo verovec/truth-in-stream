@@ -1,4 +1,5 @@
-// Package embed is a client for the Voyage AI text embeddings API.
+// Package embed turns texts into vectors, with the Voyage AI text embeddings API
+// (Client) or with the local embedding server (Local).
 //
 // Voyage exposes no official Go SDK, so this is a direct net/http client.
 // Verified against docs.voyageai.com (2026-06): POST
@@ -87,7 +88,7 @@ type APIError struct {
 }
 
 func (e *APIError) Error() string {
-	return fmt.Sprintf("voyage: api status %d: %s", e.StatusCode, e.Body)
+	return fmt.Sprintf("embed: api status %d: %s", e.StatusCode, e.Body)
 }
 
 // parseRetryAfter reads an HTTP Retry-After header in either of its standard
@@ -115,7 +116,7 @@ func parseRetryAfter(header string, now time.Time) time.Duration {
 type embedRequest struct {
 	Input           []string `json:"input"`
 	Model           string   `json:"model"`
-	InputType       string   `json:"input_type"`
+	InputType       string   `json:"input_type,omitempty"`
 	OutputDimension int      `json:"output_dimension"`
 	OutputDtype     string   `json:"output_dtype"`
 }
@@ -155,19 +156,19 @@ func (c *Client) embed(ctx context.Context, texts []string, it inputType) ([][]f
 		OutputDtype:     outputDtype,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("voyage: marshal request: %w", err)
+		return nil, fmt.Errorf("embed: marshal request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL, bytes.NewReader(payload))
 	if err != nil {
-		return nil, fmt.Errorf("voyage: build request: %w", err)
+		return nil, fmt.Errorf("embed: build request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("voyage: do request: %w", err)
+		return nil, fmt.Errorf("embed: do request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -182,7 +183,7 @@ func (c *Client) embed(ctx context.Context, texts []string, it inputType) ([][]f
 
 	var decoded embedResponse
 	if err := json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
-		return nil, fmt.Errorf("voyage: decode response: %w", err)
+		return nil, fmt.Errorf("embed: decode response: %w", err)
 	}
 	return c.orderEmbeddings(decoded.Data, len(texts))
 }
@@ -192,18 +193,18 @@ func (c *Client) embed(ctx context.Context, texts []string, it inputType) ([][]f
 // but does not guarantee array order, so we reorder explicitly.
 func (c *Client) orderEmbeddings(data []embedData, n int) ([][]float32, error) {
 	if len(data) != n {
-		return nil, fmt.Errorf("voyage: got %d embeddings, want %d", len(data), n)
+		return nil, fmt.Errorf("embed: got %d embeddings, want %d", len(data), n)
 	}
 	out := make([][]float32, n)
 	for _, d := range data {
 		if d.Index < 0 || d.Index >= n {
-			return nil, fmt.Errorf("voyage: response index %d out of range [0,%d)", d.Index, n)
+			return nil, fmt.Errorf("embed: response index %d out of range [0,%d)", d.Index, n)
 		}
 		if out[d.Index] != nil {
-			return nil, fmt.Errorf("voyage: duplicate response index %d", d.Index)
+			return nil, fmt.Errorf("embed: duplicate response index %d", d.Index)
 		}
 		if len(d.Embedding) != c.dim {
-			return nil, fmt.Errorf("voyage: embedding %d has %d dims, want %d", d.Index, len(d.Embedding), c.dim)
+			return nil, fmt.Errorf("embed: embedding %d has %d dims, want %d", d.Index, len(d.Embedding), c.dim)
 		}
 		out[d.Index] = d.Embedding
 	}

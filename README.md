@@ -87,8 +87,8 @@ A live stream (or an imported video) flows through a single streaming pipeline:
   Claim detection         a local French classifier gates check-worthy statements;
      |                    the generative gate judges only its uncertainty band
      v
-  Semantic retrieval      Voyage embeddings -> pgvector hybrid search + reranking
-     |                    over a curated claim corpus + Wikipedia evidence
+  Semantic retrieval      Voyage or local embeddings -> pgvector hybrid search
+     |                    + reranking over a curated claim corpus + Wikipedia evidence
      v
   Verdict                 an NLI stance scorer decides clear support/contradiction
      |                    locally; the LLM verifier judges the ambiguous rest
@@ -139,7 +139,7 @@ gathered in an admin-only backoffice.
 |-------|------|----------|
 | Frontend | Next.js 16 (App Router, React 19, TypeScript, Tailwind v4) | `stack/frontend` |
 | Backend | Go (standard-library `net/http` service) | `stack/backend` |
-| Data | Postgres 16 + `pgvector`, Voyage AI `voyage-4-large` embeddings (1024-dim `halfvec`, HNSW cosine) | `stack/backend` |
+| Data | Postgres 16 + `pgvector`, Voyage AI `voyage-4-large` embeddings, or the [local embedding server](stack/ml/embedding-server/README.md) (`make up-local-embeddings`, no key), in 1024-dim `halfvec`, HNSW cosine | `stack/backend`, `stack/ml/embedding-server` |
 | Speech-to-text | AssemblyAI Universal-3 Pro streaming (the single transcriber) | `stack/backend/internal/transcribe` |
 | Auth | Keycloak OIDC with `admin`/`guest` roles; the `/api` subtree and live WebSocket are gated on the verified identity | `stack/keycloak` |
 | Infra | Terraform on AWS (`eu-west-3`): CloudFront + WAF over an internal ALB, RDS Postgres 17 + `pgvector`, live at [jeminforme.fr](https://jeminforme.fr) | `stack/terraform` |

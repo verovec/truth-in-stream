@@ -183,7 +183,8 @@ flowchart LR
    `EMBED_WORKER_MAX_BATCH_TOKENS` (default 96000 = 80% of Voyage's 120000 ceiling). An over-budget
    batch is split before the call; an oversize size-class splits recursively rather than thrashing
    per-chunk.
-3. `EmbedDocuments([...])` embeds each sub-batch in one Voyage call.
+3. `EmbedDocuments([...])` embeds each sub-batch in one Voyage call, or one text per request
+   with the local embedding server.
 4. Write in one `UPDATE evidence_chunks ... FROM unnest(...)` - text-form `halfvec`, matching on
    **content** as well as identity so a vector is never attached to text it was not computed from.
 5. **Ack** the batch.
@@ -193,7 +194,7 @@ flowchart LR
 7. An `UPDATE` matching no row (chunk gone, content changed, staging swapped) drops the job as
    obsolete.
 
-Below the batch layer the embed client retries Voyage up to 6x on 429/timeout, honoring
+Below the batch layer the embed client retries up to 6x on 429, timeout or server failure, honoring
 `Retry-After`, otherwise 1s-60s exponential backoff + jitter; `EMBED_WORKER_RPM` is an optional
 per-replica hard cap. The `crawl.chunks`, `evidence.chunks`, `factcheck.claims`, and `scrutins.votes`
 workers mirror these ack/retry/requeue semantics per message.
@@ -437,8 +438,10 @@ per-match `contribution` so the breakdown is explainable.
 
 ## 11. How to use it (local)
 
-All commands are `make` targets (Compose under the hood). They need the dev stack and a real
-`EMBEDDING_API_KEY` in `.env`. The fleets are **paid** and live behind Compose profiles, so a plain
+All commands are `make` targets (Compose under the hood). They need the dev stack and, in
+`.env`, a real `EMBEDDING_API_KEY` or the
+[local embedding server](../stack/ml/embedding-server/README.md). The fleets are **paid** with
+Voyage and live behind Compose profiles, so a plain
 `make up` never starts them. Watch any queue drain at <http://localhost:15672> (`app`/`dev`).
 
 ### Wikipedia dump: first-time bulk build
@@ -502,7 +505,7 @@ SCHEDULE_FACTCHECK_ENABLED=true
 SCHEDULE_SCRUTINS_ENABLED=true
 CRAWL_CATEGORIES=Category:Politique en France   # producer config the enabled sources need
 FACTCHECK_API_KEY=...                            # + the per-source keys/config
-EMBEDDING_API_KEY=...                            # workers cannot embed without it
+EMBEDDING_API_KEY=...                            # not needed with the local embedding server
 ```
 
 Then `make up` (includes the scheduler) plus the worker fleets (`make crawl-workers`, `make fleet-up`,

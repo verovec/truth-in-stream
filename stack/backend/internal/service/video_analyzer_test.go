@@ -679,12 +679,14 @@ func TestEngineMetadataJSONShape(t *testing.T) {
 		Political:          true,
 		SecondPassModel:    "deepseek-reasoner",
 		HybridSearch:       true,
+		EmbeddingModel:     "voyage-4-large",
+		RerankModel:        "rerank-2.5",
 	}
 	got, err := json.Marshal(full)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	want := `{"transcriber_model":"u3-rt-pro","pacing_factor":1,"verify_provider":"deepseek","verify_model":"deepseek-chat","retrieval_threshold":0.45,"political":true,"second_pass_model":"deepseek-reasoner","hybrid_search":true}`
+	want := `{"transcriber_model":"u3-rt-pro","pacing_factor":1,"verify_provider":"deepseek","verify_model":"deepseek-chat","retrieval_threshold":0.45,"political":true,"second_pass_model":"deepseek-reasoner","hybrid_search":true,"embedding_model":"voyage-4-large","rerank_model":"rerank-2.5"}`
 	if string(got) != want {
 		t.Errorf("engine json = %s, want %s", got, want)
 	}

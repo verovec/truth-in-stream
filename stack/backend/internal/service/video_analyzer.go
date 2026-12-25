@@ -79,6 +79,8 @@ type EngineMetadata struct {
 	Political          bool    `json:"political,omitempty"`
 	SecondPassModel    string  `json:"second_pass_model,omitempty"`
 	HybridSearch       bool    `json:"hybrid_search,omitempty"`
+	EmbeddingModel     string  `json:"embedding_model,omitempty"`
+	RerankModel        string  `json:"rerank_model,omitempty"`
 }
 
 // VideoAnalyzerConfig configures a VideoAnalyzer. Timeout bounds one whole run

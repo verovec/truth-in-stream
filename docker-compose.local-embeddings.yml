@@ -1,0 +1,37 @@
+# Embeds texts on this machine instead of with Voyage AI. Completes
+# docker-compose.yml: run `make up-local-embeddings`, or set COMPOSE_FILE as shown
+# in .env.example. See stack/ml/embedding-server/README.md.
+
+# Shared by every service that embeds; each one reads only the settings it knows.
+x-embeds-locally: &embeds-locally
+  environment:
+    EMBEDDING_LOCAL_URL: http://embedding-server:8080
+    # There is no local reranker, and the default one calls Voyage.
+    MATCH_RERANK: "${MATCH_RERANK:-false}"
+    # The server embeds one text at a time, whatever the number of workers. Small
+    # batches save finished vectors sooner, and a long timeout lets requests queue.
+    EMBED_WORKER_BATCH_SIZE: "${EMBED_WORKER_BATCH_SIZE:-8}"
+    EMBED_WORKER_HTTP_TIMEOUT: "${EMBED_WORKER_HTTP_TIMEOUT:-5m}"
+    CRAWL_WORKER_HTTP_TIMEOUT: "${CRAWL_WORKER_HTTP_TIMEOUT:-5m}"
+  depends_on:
+    embedding-server:
+      condition: service_healthy
+
+services:
+  backend: *embeds-locally
+  seed: *embeds-locally  # For `make refresh-embeddings`: seeding itself is offline.
+  embedworker: *embeds-locally
+  crawlworker: *embeds-locally
+  factcheckworker: *embeds-locally
+
+  embedding-server:
+    build:
+      context: ./stack/ml/embedding-server
+    init: true  # Forwards the stop signal, so that `make down` does not wait.
+    healthcheck:
+      # Embeds a word: /health also answers when the models are not loaded.
+      test: ["CMD", "curl", "-f", "http://localhost:8080/v1/embeddings", "-d", '{"model": "voyage-4-nano-query", "input": "test"}']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped

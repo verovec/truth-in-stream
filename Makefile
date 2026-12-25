@@ -86,7 +86,7 @@ ACTION ?= up
 # self-stop the host). Empty by default.
 INGEST_FLAGS ?=
 
-.PHONY: help doctor bootstrap up down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
+.PHONY: help doctor bootstrap up up-local-embeddings down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*?## "}{printf "  %-20s %s\n", $$1, $$2}'
@@ -117,6 +117,9 @@ bootstrap: ## Generate .env on a fresh checkout (operator email, argon2id hash, 
 up: ## Bring up the full stack: Postgres+pgvector, migrate, backend, frontend, and local Keycloak (imports stack/keycloak/realm.json on :8081). Never seeds; run `make seed` for the offline fixtures
 	@sh scripts/doctor.sh --quiet
 	$(COMPOSE) up --build
+
+up-local-embeddings: ## Same as `make up`, but texts are embedded on this machine instead of by Voyage AI. No embedding key needed; the first run downloads about 700 MB
+	COMPOSE_FILE=docker-compose.yml:docker-compose.local-embeddings.yml $(MAKE) up
 
 keycloak: ## Bring up only the local Keycloak IdP on :8081, importing stack/keycloak/realm.json (admin/guest roles, guest default, the truth-in-stream-web OIDC client). Part of `make up`; see docs/configuration.md for the issuer and dev credentials
 	$(COMPOSE) up --build keycloak
@@ -162,7 +165,7 @@ stats-ingest: ## Bulk-into-live ingest of the official statistical sources (Euro
 	$(call ensure-worker,wiki,embedworker)
 	$(COMPOSE) --profile tools run --rm --no-deps stats-ingest
 
-refresh-embeddings: ## Regenerate the committed embedding cache from fixtures via Voyage (needs EMBEDDING_API_KEY)
+refresh-embeddings: ## Regenerate the committed embedding cache from fixtures (needs EMBEDDING_API_KEY or local embeddings)
 	$(COMPOSE) run --rm seed go run ./cmd/seed -refresh
 
 fleet-up: ## Start the ingestion consumer: the broker plus a long-running embedding worker fleet (EMBEDWORKER_REPLICAS=2, overridable). Run `make wiki-populate` afterwards to fill the queue; the running fleet drains it. Paid worker, opt-in (wiki profile) - plain `make up` never starts it
@@ -193,7 +196,7 @@ wiki-verify: ## Report the live corpus's embedded coverage and verify consistenc
 evidence-retention: ## Per-source evidence retention sweep (VER-203): dry-run by default, pass -apply to delete. e.g. make evidence-retention ARGS="-source insee-emploi -max-age 720h" then re-run with -apply. Removes chunks of one source last synced before now-max-age; re-ingest restores them.
 	$(COMPOSE) --profile tools run --rm evidence-retention go run ./cmd/evidenceretention $(ARGS)
 
-reingest: ## Full local corpus reingest: reset corpus+checkpoint, then an ATOMIC bulk rebuild (build in staging, the fleet drains it, swap live) so the corpus is complete before clustering, then cluster and verify. Brings up the broker and one worker; resumable, reuses the on-disk dump; needs EMBEDDING_API_KEY and WIKI_* tuning from .env. Long (paid embed) - run it unattended; a green verify means the corpus is built and consistent.
+reingest: ## Full local corpus reingest: reset corpus+checkpoint, then an ATOMIC bulk rebuild (build in staging, the fleet drains it, swap live) so the corpus is complete before clustering, then cluster and verify. Brings up the broker and one worker; resumable, reuses the on-disk dump; needs EMBEDDING_API_KEY or local embeddings, and WIKI_* tuning, from .env. Long (and paid with Voyage) - run it unattended; a green verify means the corpus is built and consistent.
 	$(COMPOSE) --profile wiki up -d rabbitmq embedworker
 	$(COMPOSE) --profile tools run --rm wiki-reset
 	$(COMPOSE) --profile tools run --rm --no-deps wiki-populate go run ./cmd/wikisync -mode=bulk -atomic -dir=/wiki-dump

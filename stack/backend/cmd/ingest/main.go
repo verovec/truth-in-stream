@@ -60,7 +60,7 @@ func run(logger *slog.Logger, seedPath string) error {
 		return fmt.Errorf("ingest: load seed: %w", err)
 	}
 
-	embedder := embed.New(embed.Config{APIKey: emb.APIKey, Model: emb.Model, Dim: emb.Dim})
+	embedder := embed.NewEmbedder(emb, nil)
 
 	n, err := ingest.Run(ctx, store, embedder, seeds, 0)
 	if err != nil {

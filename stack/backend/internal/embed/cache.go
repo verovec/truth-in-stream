@@ -176,27 +176,20 @@ func writeFileAtomic(path string, data []byte) error {
 	return os.Rename(tmpName, path)
 }
 
-// Filler embeds cache misses. The Voyage *Client and the Deterministic embedder
-// both satisfy it; a nil filler makes a Cached embedder offline-only, returning
-// ErrCacheMiss when a text is absent.
-type Filler interface {
-	EmbedDocuments(ctx context.Context, texts []string) ([][]float32, error)
-	EmbedQueries(ctx context.Context, texts []string) ([][]float32, error)
-}
-
 // Cached is an embedder that serves vectors from a Cache, embedding only the
 // misses through an optional filler and writing the results back so the next run
-// is a pure hit. It decorates any Filler, so seeding reads the committed cache
-// offline and a refresh run fills new entries via Voyage.
+// is a pure hit. It decorates any Embedder, so seeding reads the committed cache
+// offline and a refresh run fills new entries.
 type Cached struct {
 	cache  *Cache
 	model  string
-	filler Filler
+	filler Embedder
 }
 
 // NewCached wraps cache and filler for model. filler may be nil for offline
-// seeding against a complete committed cache.
-func NewCached(cache *Cache, model string, filler Filler) *Cached {
+// seeding against a complete committed cache: a text it lacks is then an
+// ErrCacheMiss.
+func NewCached(cache *Cache, model string, filler Embedder) *Cached {
 	return &Cached{cache: cache, model: model, filler: filler}
 }
 
