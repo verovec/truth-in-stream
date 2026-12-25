@@ -25,12 +25,19 @@ status doubles as the job lock, so two runs can never race on one video.
 | Run | ffmpeg decodes the stored object to PCM, paced at `PREANALYSIS_PACING_FACTOR` x realtime (default 1.0 - AssemblyAI's streaming API rejects faster-than-realtime input, so a run takes about as long as the video). The audio flows through the same live analyzer a live viewer drives; every emitted event is teed and captured. |
 | Progress | `analysis_progress_ms` (the audio position, accounted from delivered bytes so it advances smoothly through silence) is written every few seconds; `GET /api/videos/{id}/analysis` is the poll target, and both the backoffice row and the player chip render it. |
 | Completion | The captured events are stored in `video_analyses` (one row per video) together with claim counters and an `engine` fingerprint (transcriber model, verifier provider and model, retrieval posture, pacing) recorded at run time, so the operator can see what produced a result before deciding to re-analyse. The video flips `complete`, `analyzed_at` is set, and `analysis_runs` increments. |
-| Failure | Any interruption - a run-timeout overrun (`PREANALYSIS_RUN_TIMEOUT`), a transcription session dying mid-run, an ffmpeg decode error, a run that produced no events - flips the video `failed` with the reason in `analysis_error`. A failed run is always re-runnable. |
+| Failure | Any interruption - a run-timeout overrun (`PREANALYSIS_RUN_TIMEOUT`), a transcription session dying mid-run, an ffmpeg decode error, the audio of a YouTube import stopping more than 30 s before its end, a run that produced no events - flips the video `failed` with the reason in `analysis_error`. A failed run is always re-runnable. |
 | Restart recovery | A backend restart mid-run flips any orphaned `analysing` video to `failed` at startup, never stuck `analysing`. Re-trigger to run it again. |
 | Re-analyse | Allowed from `complete` and `failed` (and `none`). The previous stored result stays readable until the new run completes, then is overwritten atomically - a re-analysis in flight never blanks the player. |
 
 With `PREANALYSIS_MAX_CONCURRENT` (default 1) runs already in flight, an accepted trigger queues:
 the video holds `analysing` at zero progress until a slot frees.
+
+ffmpeg resumes a download that storage drops. If storage refuses to resume it, ffmpeg may report
+a success all the same, so the length of the audio is checked:
+
+- A YouTube import whose audio stops more than 30 s early fails, on every attempt if the video's
+  own audio track ends that early.
+- An upload or a TV recording has no known length: its partial analysis is marked `complete`.
 
 ## API
 

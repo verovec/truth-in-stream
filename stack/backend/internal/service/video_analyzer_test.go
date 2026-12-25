@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/verovec/truth-in-stream/backend/internal/audioextract"
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 )
 
@@ -402,6 +403,15 @@ func TestVideoAnalyzerRunFailures(t *testing.T) {
 			wantPersist: false,
 		},
 		{
+			name: "audio stopped long before the end of the video",
+			prepare: func(fx *videoAnalyzerFixture) {
+				fx.store.video = domain.Video{ID: "v1", Status: domain.VideoStatusReady, ObjectKey: "videos/v1", DurationMS: 60_000}
+				fx.streamer.streams = []*fakeAudioStream{{frames: closedFrames(pcmFrames(2)...)}}
+				fx.runner.final = storedEvents()
+			},
+			wantReason: "audio stopped at 200ms of 1m0s",
+		},
+		{
 			name: "provider session died before the audio finished",
 			prepare: func(fx *videoAnalyzerFixture) {
 				frames := make(chan []byte, 3)
@@ -448,6 +458,31 @@ func TestVideoAnalyzerRunFailures(t *testing.T) {
 			}
 			if calls != wantCalls {
 				t.Errorf("persist calls = %d, want %d", calls, wantCalls)
+			}
+		})
+	}
+}
+
+func TestCheckWholeAudio(t *testing.T) {
+	t.Parallel()
+	const length = 10 * time.Minute
+	tests := []struct {
+		name    string
+		heard   time.Duration
+		length  time.Duration
+		wantErr bool
+	}{
+		{name: "whole audio", heard: length, length: length},
+		{name: "slightly shorter than its video", heard: length - 30*time.Second, length: length},
+		{name: "much shorter than its video", heard: length - 31*time.Second, length: length, wantErr: true},
+		{name: "unknown length", heard: time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := checkWholeAudio(domain.Video{DurationMS: tt.length.Milliseconds()}, tt.heard.Milliseconds()*audioextract.BytesPerMilli)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("error = %v, want one: %t", err, tt.wantErr)
 			}
 		})
 	}

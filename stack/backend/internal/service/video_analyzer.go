@@ -286,8 +286,27 @@ func (a *VideoAnalyzer) run(video domain.Video) {
 			a.failRun(video.ID, fmt.Errorf("extracting audio: %w", streamErr))
 			return
 		}
+		if err := checkWholeAudio(video, tee.consumed.Load()); err != nil {
+			a.failRun(video.ID, err)
+			return
+		}
 		a.complete(video.ID, captured)
 	}
+}
+
+// longestMissingAudio is how much shorter than the video its audio may be.
+const longestMissingAudio = 30 * time.Second
+
+// checkWholeAudio fails when the audio stopped well before the end of the video:
+// ffmpeg exits with success when it gives up on a lost download. Only YouTube
+// imports have a known length, so the others always pass.
+func checkWholeAudio(video domain.Video, consumedBytes int64) error {
+	heard := time.Duration(consumedBytes/audioextract.BytesPerMilli) * time.Millisecond
+	length := time.Duration(video.DurationMS) * time.Millisecond
+	if heard+longestMissingAudio < length {
+		return fmt.Errorf("audio stopped at %s of %s", heard, length)
+	}
+	return nil
 }
 
 // complete durably persists the teed events and flips the video complete, on a

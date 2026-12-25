@@ -489,6 +489,9 @@ func TestPresignPublicEndpoint(t *testing.T) {
 	if host := mustParse(t, internal.URL).Host; host != "minio:9000" {
 		t.Errorf("internal download host = %q, want minio:9000", host)
 	}
+	if expires := mustParse(t, internal.URL).Query().Get("X-Amz-Expires"); expires != "86400" {
+		t.Errorf("internal download expires after %s s, want 86400", expires)
+	}
 	if !hasSignedHeader(internal.SignedHeaders, "host") {
 		t.Errorf("internal signed headers %v missing host", internal.SignedHeaders)
 	}

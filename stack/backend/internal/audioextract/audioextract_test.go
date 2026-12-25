@@ -1,14 +1,19 @@
 package audioextract
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -335,6 +340,10 @@ func TestBuildArgs(t *testing.T) {
 		if headersAt > inputAt {
 			t.Error("-headers must precede -i to apply to the input")
 		}
+		reconnectAt := indexOf(t, args, "-reconnect")
+		if reconnectAt > inputAt || args[reconnectAt+1] != "1" {
+			t.Errorf("-reconnect 1 must precede -i to apply to the input: %v", args)
+		}
 		if got := args[headersAt+1]; got != "x-amz-meta-kind: video\r\n" {
 			t.Errorf("header block = %q", got)
 		}
@@ -351,12 +360,12 @@ func TestBuildArgs(t *testing.T) {
 			}
 		}
 	})
-	t.Run("without headers", func(t *testing.T) {
+	t.Run("local file without headers", func(t *testing.T) {
 		t.Parallel()
 		args := buildArgs(Source{Input: "/data/clip.mp4"})
 		for _, a := range args {
-			if a == "-headers" {
-				t.Fatalf("-headers present without header values: %v", args)
+			if a == "-headers" || a == "-reconnect" {
+				t.Fatalf("%s does not apply to a local file: %v", a, args)
 			}
 		}
 	})
@@ -483,6 +492,42 @@ func TestExtractRealFFmpeg(t *testing.T) {
 		if len(f) < MinFrameMillis*BytesPerMilli || len(f) > FrameMillis*BytesPerMilli {
 			t.Errorf("frame %d len %d outside AssemblyAI bounds", i, len(f))
 		}
+	}
+	if total != samples*2 {
+		t.Errorf("total bytes = %d, want %d", total, samples*2)
+	}
+}
+
+// TestExtractResumesDroppedDownload drops the first download halfway, as object
+// storage does with a slow reader, and expects the whole audio nonetheless.
+func TestExtractResumesDroppedDownload(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	const samples = 160_000 // 10 s at 16 kHz
+	media := wavFile(samples)
+	var requests atomic.Int32
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			w.Header().Set("Accept-Ranges", "bytes")
+			w.Header().Set("Content-Length", strconv.Itoa(len(media)))
+			_, _ = w.Write(media[:len(media)/2])
+			return
+		}
+		http.ServeContent(w, r, "in.wav", time.Time{}, bytes.NewReader(media))
+	}))
+	t.Cleanup(storage.Close)
+	e, _ := newTestExtractor(t, "", 1.0)
+
+	s := startExtract(t.Context(), t, e, Source{Input: storage.URL + "/in.wav"})
+	total := 0
+	for _, frame := range collectFrames(t, s) {
+		total += len(frame)
+	}
+
+	if s.Err() != nil {
+		t.Fatalf("Err = %v, want nil", s.Err())
 	}
 	if total != samples*2 {
 		t.Errorf("total bytes = %d, want %d", total, samples*2)

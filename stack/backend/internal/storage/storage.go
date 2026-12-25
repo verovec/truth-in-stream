@@ -26,6 +26,11 @@ import (
 // A longer expiry produces an unusable URL, so it is rejected at construction.
 const maxPresignTTL = 7 * 24 * time.Hour
 
+// internalGetTTL is long because pre-analysis reads the video at playback speed,
+// and reconnects with the same URL if storage drops it. A URL signed with
+// temporary credentials still ends with them.
+const internalGetTTL = 24 * time.Hour
+
 // Config selects the object-storage backend. An empty Endpoint targets real
 // AWS S3 and resolves credentials through the default chain (the ECS task
 // role in production); a non-empty Endpoint with static credentials and
@@ -201,7 +206,7 @@ func (s *S3Store) PresignInternalDownload(ctx context.Context, key string) (doma
 	req, err := s.internalPresigner.PresignGetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
-	}, s3.WithPresignExpires(s.getTTL))
+	}, s3.WithPresignExpires(internalGetTTL))
 	if err != nil {
 		return domain.PresignedRequest{}, fmt.Errorf("storage: presign internal download %q: %w", key, err)
 	}

@@ -256,16 +256,25 @@ func deliver(ctx context.Context, p *pacer, frames chan<- []byte, frame []byte) 
 	}
 }
 
-// buildArgs assembles the ffmpeg argv: quiet logging, optional HTTP headers
-// for the input, then the first audio stream mapped to raw 16 kHz mono s16le
-// on stdout. Mapping 0:a:0 (not a bare audio map) matters because the s16le
-// muxer takes exactly one stream and broadcast media often carries several
+func isHTTP(input string) bool {
+	return strings.HasPrefix(input, "http://") || strings.HasPrefix(input, "https://")
+}
+
+// buildArgs assembles the ffmpeg argv: quiet logging, optional HTTP headers and
+// reconnection for the input, then the first audio stream mapped to raw 16 kHz
+// mono s16le on stdout. Mapping 0:a:0 (not a bare audio map) matters because the
+// s16le muxer takes exactly one stream and broadcast media often carries several
 // audio tracks. ffmpeg consumes the argument after -i as the input
 // unconditionally, so a hostile input value cannot be read as a flag.
 func buildArgs(src Source) []string {
 	args := []string{"-hide_banner", "-nostdin", "-loglevel", "error"}
 	if block := headerBlock(src.Header); block != "" {
 		args = append(args, "-headers", block)
+	}
+	if isHTTP(src.Input) {
+		// Paced reading keeps the download open for as long as the video lasts, and
+		// storage may drop it on the way: resume it from there.
+		args = append(args, "-reconnect", "1")
 	}
 	return append(
 		args,
