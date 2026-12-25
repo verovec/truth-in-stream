@@ -4,10 +4,13 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/verovec/truth-in-stream/backend/internal/claimtype"
 	"github.com/verovec/truth-in-stream/backend/internal/config"
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/service"
@@ -112,10 +115,24 @@ func TestBuildRouterWebSearchKeyOptional(t *testing.T) {
 		}
 	})
 
-	t.Run("set key wires the web pack", func(t *testing.T) {
+	t.Run("set key wires the web pack to the chosen server", func(t *testing.T) {
+		searched := false
+		searchServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			searched = r.Header.Get("X-Subscription-Token") == "test-token"
+			_, _ = w.Write([]byte(`{}`))
+		}))
+		t.Cleanup(searchServer.Close)
 		t.Setenv("WEBSEARCH_API_KEY", "test-token")
-		if _, err := buildRouter(political, stubVotingStore{}, logger); err != nil {
+		t.Setenv("WEBSEARCH_BASE_URL", searchServer.URL)
+		router, err := buildRouter(political, stubVotingStore{}, logger)
+		if err != nil {
 			t.Fatalf("buildRouter: %v", err)
+		}
+		if _, err := router.Retrieve(t.Context(), "une affirmation", claimtype.Causal, nil); err != nil {
+			t.Fatalf("Retrieve: %v", err)
+		}
+		if !searched {
+			t.Error("the search did not reach the server of WEBSEARCH_BASE_URL")
 		}
 	})
 

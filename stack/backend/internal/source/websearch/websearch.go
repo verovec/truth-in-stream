@@ -49,7 +49,7 @@ const (
 // Config configures the web-search pack. APIKey is the Brave subscription token
 // and is required; it comes from the environment and is never logged. The
 // remaining fields fall back to package defaults when zero, and BaseURL
-// overrides the endpoint for tests.
+// replaces the Brave endpoint.
 type Config struct {
 	APIKey  string
 	Timeout time.Duration

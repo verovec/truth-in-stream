@@ -1107,6 +1107,7 @@ services:
       # Secrets are never logged.
       WEBSEARCH_API_KEY: "${WEBSEARCH_API_KEY:-}"
       WEBSEARCH_TIMEOUT: "${WEBSEARCH_TIMEOUT:-}"
+      WEBSEARCH_BASE_URL: "${WEBSEARCH_BASE_URL:-}"
       PRESS_API_KEY: "${PRESS_API_KEY:-}"
       PRESS_TIMEOUT: "${PRESS_TIMEOUT:-}"
       STATS_TIMEOUT: "${STATS_TIMEOUT:-}"

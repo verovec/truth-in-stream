@@ -86,7 +86,7 @@ ACTION ?= up
 # self-stop the host). Empty by default.
 INGEST_FLAGS ?=
 
-.PHONY: help doctor bootstrap up down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
+.PHONY: help doctor bootstrap up down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime up-claude keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*?## "}{printf "  %-20s %s\n", $$1, $$2}'
@@ -117,6 +117,9 @@ bootstrap: ## Generate .env on a fresh checkout (operator email, argon2id hash, 
 up: ## Bring up the full stack: Postgres+pgvector, migrate, backend, frontend, and local Keycloak (imports stack/keycloak/realm.json on :8081). Never seeds; run `make seed` for the offline fixtures
 	@sh scripts/doctor.sh --quiet
 	$(COMPOSE) up --build
+
+up-claude: ## Same as `make up`, but the LLM stages and the web search run on your own Claude subscription, through the Claude Code CLI signed in on this machine. No LLM or search key needed
+	@GO="$(GO)" sh scripts/up-claude.sh $(MAKE) up
 
 keycloak: ## Bring up only the local Keycloak IdP on :8081, importing stack/keycloak/realm.json (admin/guest roles, guest default, the truth-in-stream-web OIDC client). Part of `make up`; see docs/configuration.md for the issuer and dev credentials
 	$(COMPOSE) up --build keycloak

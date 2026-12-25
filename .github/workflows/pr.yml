@@ -139,6 +139,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/doctor.test.sh
+  # Unit-test the start on a Claude subscription (make up-claude) with stubbed
+  # docker and go CLIs (no Docker daemon, no Claude Code).
+  up-claude-script:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/up-claude.test.sh
   # Unit-test the Makefile guard that starts a queue worker before an ingestion
   # producer publishes, with a stubbed docker CLI (no Docker daemon required).
   ingest-workers-script:

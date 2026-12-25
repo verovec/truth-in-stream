@@ -176,6 +176,18 @@ func TestLoadConfigRequiresKey(t *testing.T) {
 	}
 }
 
+func TestLoadConfigReadsTheBaseURL(t *testing.T) {
+	t.Setenv(envAPIKey, "token")
+	t.Setenv(envBaseURL, "http://localhost:8787/web/search")
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BaseURL != "http://localhost:8787/web/search" {
+		t.Errorf("BaseURL = %q, want the address from the environment", cfg.BaseURL)
+	}
+}
+
 func TestLoadConfigErrorOmitsKey(t *testing.T) {
 	t.Setenv(envAPIKey, "super-secret-value")
 	t.Setenv(envTimeout, "not-a-duration")

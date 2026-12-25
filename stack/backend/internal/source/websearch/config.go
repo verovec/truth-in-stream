@@ -11,12 +11,14 @@ import (
 const (
 	envAPIKey  = "WEBSEARCH_API_KEY"
 	envTimeout = "WEBSEARCH_TIMEOUT"
+	envBaseURL = "WEBSEARCH_BASE_URL"
 )
 
 // LoadConfig reads the web-search pack configuration from the environment. The
 // API key is required; an unset key is an error so wiring fails fast rather than
 // the first claim. The timeout is optional and falls back to the package
-// default. The key value itself is never included in an error or log.
+// default. The base URL is optional too: it names another server that answers like
+// Brave. The key value itself is never included in an error or log.
 func LoadConfig() (Config, error) {
 	apiKey := os.Getenv(envAPIKey)
 	if apiKey == "" {
@@ -26,7 +28,7 @@ func LoadConfig() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	return Config{APIKey: apiKey, Timeout: timeout}, nil
+	return Config{APIKey: apiKey, Timeout: timeout, BaseURL: os.Getenv(envBaseURL)}, nil
 }
 
 func optionalDuration(key string) (time.Duration, error) {

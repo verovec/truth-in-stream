@@ -251,6 +251,33 @@ gate) share one provider; the terminal reasoning gate is decoupled. Keys are sec
 | `DEEPSEEK_API_KEY` | (required when provider is deepseek) | DeepSeek key |
 | `GEMINI_API_KEY` | (required when `LLM_PROVIDER=gemini`) | Google Gemini key |
 
+### Using your Claude subscription
+
+On your own machine, the LLM stages and the web search can run on your Claude plan, without their
+API keys. Transcription and embeddings still need theirs. A small program, the bridge, receives the
+backend's Anthropic calls and Brave searches and asks the Claude Code CLI you are signed in to. For
+a search, Claude finds the pages, and the bridge quotes the pages themselves. When there is nothing
+to quote, because the page is a PDF or reserved for subscribers, the backend gets Claude's summary
+of it instead.
+
+After `make bootstrap`, `make up-claude` starts the bridge and the stack together, like `make up`.
+It adds to the Compose files named by `COMPOSE_FILE` in `.env`, if any; a
+`docker-compose.override.yml` is loaded only if it is named there. It needs Docker Desktop: with
+Docker Engine on Linux, the containers cannot reach a program that listens on `127.0.0.1` only.
+It was tested with Claude Code 2.1.352; an older version may refuse the options the bridge uses, and
+then every call fails.
+
+`docker-compose.claude.yml` holds the models and the longer deadlines this needs. The ingestion
+crawls are left out on purpose: they would use up the plan. This is for personal use only; a hosted
+deployment needs an API key. Settings, in `.env`:
+
+| Variable | Default | Effect |
+|----------|---------|--------|
+| `CLAUDE_BRIDGE_TOKEN` | (created by `make up-claude`) | Secret shared by the backend and the bridge |
+| `CLAUDE_FAST_MODEL` | `haiku` | Claude model of the quick stages: worth checking, verdict, consistency, speaker names |
+| `CLAUDE_BRIDGE_PORT` | `8787` | Port on `127.0.0.1` |
+| `CLAUDE_BRIDGE_MAX_PLAN_USE` | `0.9` | Share of a plan window (five hours, seven days) after which calls pause until it resets |
+
 ### Retrieve-then-verify path (off by default)
 
 | Variable | Default | Effect |
@@ -299,7 +326,8 @@ source packs (`WEBSEARCH_API_KEY`, `PRESS_API_KEY`, stats-pack tuning) are docum
 `.env.example`; they are read only when political mode is on. Every source-pack key is optional:
 an unset key drops that pack (with a boot warning for web search, the open-ended fallback) rather
 than blocking startup, so a keyless deployment answers what the keyless stats and voting packs
-cover and reports the rest as unverified.
+cover and reports the rest as unverified. `WEBSEARCH_BASE_URL` sends the web searches, key included,
+to another server that answers like Brave.
 
 ## Authentication (Keycloak identity gate)
 

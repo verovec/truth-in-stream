@@ -1,0 +1,36 @@
+# Runs the backend's LLM stages and web search on your own Claude subscription instead
+# of API keys. `make up-claude` layers it over docker-compose.yml and starts the bridge; see
+# "Using your Claude subscription" in docs/configuration.md.
+# These values win over .env, which may still hold another provider's model names.
+services:
+  backend:
+    environment:
+      LLM_PROVIDER: "anthropic"
+      # The Anthropic SDK reads this one itself.
+      ANTHROPIC_BASE_URL: "http://host.docker.internal:${CLAUDE_BRIDGE_PORT:-8787}"
+      CHECKWORTHINESS_API_KEY: &bridge-token "${CLAUDE_BRIDGE_TOKEN:?start with make up-claude}"
+      CONSISTENCY_API_KEY: *bridge-token
+      FACTCHECK_VERIFY_API_KEY: *bridge-token
+      FACTCHECK_SECOND_PASS_API_KEY: *bridge-token
+      FACTCHECK_FINAL_GATE_API_KEY: *bridge-token
+      SPEAKER_NAMING_API_KEY: *bridge-token
+      # CLAUDE_FAST_MODEL in .env picks another Claude model for the four quick stages.
+      CHECKWORTHINESS_MODEL: "${CLAUDE_FAST_MODEL:-haiku}"
+      CONSISTENCY_MODEL: "${CLAUDE_FAST_MODEL:-haiku}"
+      FACTCHECK_VERIFY_MODEL: "${CLAUDE_FAST_MODEL:-haiku}"
+      SPEAKER_NAMING_MODEL: "${CLAUDE_FAST_MODEL:-haiku}"
+      FACTCHECK_SECOND_PASS_MODEL: "sonnet"
+      FACTCHECK_FINAL_GATE_PROVIDER: "anthropic"
+      FACTCHECK_FINAL_GATE_MODEL: "sonnet"
+      WEBSEARCH_API_KEY: *bridge-token
+      WEBSEARCH_BASE_URL: "http://host.docker.internal:${CLAUDE_BRIDGE_PORT:-8787}/web/search"
+      # A search takes 15 to 30 seconds here, or more when it has to try again. The fast
+      # deadline covers the whole retrieval, this search included.
+      WEBSEARCH_TIMEOUT: "130s"
+      FACTCHECK_VERIFY_FAST_DEADLINE: "150s"
+      # Any other call takes 1.5 to 7 seconds, which the default limits would cut off.
+      FACTCHECK_VERIFY_DEADLINE: "15s"
+      FACTCHECK_SECOND_PASS_DEADLINE: "30s"
+      FACTCHECK_FINAL_GATE_DEADLINE: "30s"
+      DOCUMENT_ANALYSIS_TIMEOUT: "3h"
+      FACTCHECK_VERIFY_CONCURRENCY: "4"

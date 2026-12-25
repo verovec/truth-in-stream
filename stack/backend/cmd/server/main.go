@@ -1066,7 +1066,7 @@ func buildRouter(political config.Political, votingStore voting.Store, logger *s
 		if err != nil {
 			return nil, err
 		}
-		web, err := websearch.New(websearch.Config{APIKey: websearchCfg.APIKey, Timeout: websearchCfg.Timeout})
+		web, err := websearch.New(websearchCfg)
 		if err != nil {
 			return nil, err
 		}
