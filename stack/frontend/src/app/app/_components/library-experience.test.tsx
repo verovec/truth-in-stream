@@ -24,6 +24,7 @@ function videoRecord(
     updatedAt: "2026-06-10T18:00:00Z",
     analysisStatus: "none",
     analyzedAt: null,
+    debateDate: null,
     durationMs: null,
     ...overrides,
   };
@@ -319,6 +320,41 @@ describe("LibraryExperience", () => {
     });
     expect(socketFactory).not.toHaveBeenCalled();
     expect(captureFactory).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      name: "the date a stored analysis was made with, not the video's newer one",
+      analysisStatus: "complete" as const,
+      shownDay: /20 avril 2022/,
+    },
+    {
+      name: "the video's own date while it has no stored analysis",
+      analysisStatus: "none" as const,
+      shownDay: /3 mai 2017/,
+    },
+  ])("shows $name", async ({ analysisStatus, shownDay }) => {
+    stubBackend([
+      getVideoRoute(
+        "vid-1",
+        playableWire("vid-1", "Common Myths", "sample", "https://storage/play/vid-1"),
+      ),
+      analysisRoute("vid-1", {
+        ...completeAnalysisBody,
+        engine: { debate_date: "2022-04-20" },
+      }),
+    ]);
+
+    render(
+      <LibraryExperience
+        loadVideos={async () => [
+          videoRecord({ analysisStatus, debateDate: "2017-05-03" }),
+        ]}
+        {...liveSeams()}
+      />,
+    );
+
+    expect(await screen.findByText(shownDay)).toBeInTheDocument();
   });
 
   test("a video without a stored analysis keeps the live flow: play opens the WebSocket (regression)", async () => {

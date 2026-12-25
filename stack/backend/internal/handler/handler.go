@@ -35,6 +35,7 @@ func NewMux(health *service.HealthChecker, videos VideoService, videoAnalyses Vi
 	api.Handle("POST /api/videos/uploads", middleware.RequireAdmin(requestUploadHandler(videos)))
 	api.Handle("POST /api/videos/youtube", middleware.RequireAdmin(ingestYouTubeHandler(youtube)))
 	api.Handle("POST /api/videos/{id}/confirm", middleware.RequireAdmin(confirmVideoHandler(videos)))
+	api.Handle("PUT /api/videos/{id}/debate-date", middleware.RequireAdmin(setDebateDateHandler(videos)))
 	api.Handle("DELETE /api/videos/{id}", middleware.RequireAdmin(deleteVideoHandler(videos)))
 	api.HandleFunc("GET /api/videos", listVideosHandler(videos))
 	api.HandleFunc("GET /api/videos/{id}", getVideoHandler(videos))
@@ -91,7 +92,7 @@ func NewMux(health *service.HealthChecker, videos VideoService, videoAnalyses Vi
 	// list, not the capture-service role the write-path routes above carry.
 	api.HandleFunc("GET /api/tv/channels/{id}/recordings", listTVRecordingsHandler(tvRecordings))
 	// Live fact-check stream (WebSocket). See live.go.
-	api.HandleFunc("GET /api/videos/{id}/live", liveHandler(live, recorder, replayer, liveAllowedOrigins, debugFactCheck, logger))
+	api.HandleFunc("GET /api/videos/{id}/live", withVideoDebateDate(videos, liveHandler(live, recorder, replayer, liveAllowedOrigins, debugFactCheck, logger)))
 	// Admin-only exports of a completed video's cached analysis: an SRT transcript
 	// and a CSV decision trace. They read the snapshot the live route persists via
 	// the same replayer and never run transcription or an LLM. RequireAdmin gates

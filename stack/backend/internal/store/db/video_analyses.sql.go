@@ -15,7 +15,7 @@ const completeVideoAnalysisStatus = `-- name: CompleteVideoAnalysisStatus :one
 UPDATE videos
 SET analysis_status = 'complete', analysis_error = '', analyzed_at = now(), analysis_runs = analysis_runs + 1, updated_at = now()
 WHERE id = $1
-RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms
+RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms, debate_date
 `
 
 // Terminal success: mark the run complete, stamp the completion time, and
@@ -45,6 +45,7 @@ func (q *Queries) CompleteVideoAnalysisStatus(ctx context.Context, id uuid.UUID)
 		&i.AnalyzedAt,
 		&i.AnalysisRuns,
 		&i.AnalysisProgressMs,
+		&i.DebateDate,
 	)
 	return i, err
 }
@@ -96,7 +97,7 @@ const lockVideoForAnalysis = `-- name: LockVideoForAnalysis :one
 UPDATE videos
 SET analysis_status = 'analysing', analysis_progress_ms = 0, analysis_error = '', updated_at = now()
 WHERE id = $1 AND status = 'ready' AND analysis_status <> 'analysing'
-RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms
+RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms, debate_date
 `
 
 // Claim a ready video for a fresh analysis run: flip it to analysing (the
@@ -131,6 +132,7 @@ func (q *Queries) LockVideoForAnalysis(ctx context.Context, id uuid.UUID) (Video
 		&i.AnalyzedAt,
 		&i.AnalysisRuns,
 		&i.AnalysisProgressMs,
+		&i.DebateDate,
 	)
 	return i, err
 }

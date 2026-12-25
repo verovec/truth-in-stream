@@ -76,11 +76,13 @@ type RecapGroup struct {
 // Speakers holds every voice, longest speaking time first. Principals sums the
 // voices with the principal role - the ones that get a sheet - and Others the
 // rest (moderators, guests, unattributed speech); together they are the whole
-// analysis.
+// analysis. DebateDate is the day the stored analysis was judged as of, zero when
+// the debate day mode was off.
 type Recap struct {
 	VideoID    string
 	Title      string
 	AnalyzedAt time.Time
+	DebateDate time.Time
 	Duration   time.Duration
 	Speakers   []RecapSpeaker
 	Principals RecapGroup
@@ -93,24 +95,17 @@ type recapSpeakerSource interface {
 	ListVideoSpeakers(ctx context.Context, videoID string) ([]domain.VideoSpeaker, error)
 }
 
-// storedEventsSource reads the events of a stored analysis and reports a
-// backend fault as an error, satisfied by *StoredAnalysisReader. The recap has
-// no fallback source, so a fault must not read as "no analysis".
-type storedEventsSource interface {
-	StoredEvents(ctx context.Context, videoID string) ([]LiveEvent, error)
-}
-
 // RecapReader builds the recap of a video from its stored analysis and its
 // speaker mapping. It computes on read and stores nothing.
 type RecapReader struct {
 	videos   videoRecordSource
-	analyses storedEventsSource
+	analyses storedAnalysisSource
 	speakers recapSpeakerSource
 }
 
 // NewRecapReader wires a reader over the video record, the stored analysis and
 // the speaker mapping.
-func NewRecapReader(videos videoRecordSource, analyses storedEventsSource, speakers recapSpeakerSource) (*RecapReader, error) {
+func NewRecapReader(videos videoRecordSource, analyses storedAnalysisSource, speakers recapSpeakerSource) (*RecapReader, error) {
 	if videos == nil {
 		return nil, errors.New("service: recap reader: video store is required")
 	}
@@ -135,7 +130,7 @@ func (r *RecapReader) Get(ctx context.Context, videoID string) (Recap, error) {
 	if video.AnalysisStatus != domain.VideoAnalysisComplete {
 		return Recap{}, domain.ErrVideoAnalysisNotFound
 	}
-	events, err := r.analyses.StoredEvents(ctx, videoID)
+	stored, err := r.analyses.StoredAnalysis(ctx, videoID)
 	if err != nil {
 		return Recap{}, fmt.Errorf("service: recap of %q: %w", videoID, err)
 	}
@@ -143,7 +138,9 @@ func (r *RecapReader) Get(ctx context.Context, videoID string) (Recap, error) {
 	if err != nil {
 		return Recap{}, fmt.Errorf("service: recap of %q: reading speakers: %w", videoID, err)
 	}
-	return BuildRecap(video, events, speakers), nil
+	recap := BuildRecap(video, stored.Events, speakers)
+	recap.DebateDate = stored.DebateDate
+	return recap, nil
 }
 
 // BuildRecap projects a stored analysis into its recap. It is pure.

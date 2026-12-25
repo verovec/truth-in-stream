@@ -159,6 +159,7 @@ type Video struct {
 	AnalyzedAt         pgtype.Timestamptz
 	AnalysisRuns       int32
 	AnalysisProgressMs int64
+	DebateDate         pgtype.Date
 }
 
 type VideoAnalysis struct {

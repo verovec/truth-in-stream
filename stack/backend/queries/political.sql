@@ -24,10 +24,12 @@ ON CONFLICT (id) DO UPDATE
 -- Approximate nearest-neighbor retrieval over the curated political claim DB,
 -- mirroring SearchClaims: the fast path borrows an instant verdict for a repeated
 -- talking point. query_embedding is referenced twice but sqlc collapses it to one
--- parameter, so the HNSW index drives the ORDER BY.
+-- parameter, so the HNSW index drives the ORDER BY. The optional debate_date keeps
+-- only the checks published before that day; an undated check is then excluded.
 SELECT id, content, literal_verdict, flags, source_name, source_url, quoted_span, outlet, checked_at,
        (embedding <=> sqlc.arg(query_embedding))::float8 AS distance
 FROM political_claims
+WHERE sqlc.narg(debate_date)::date IS NULL OR checked_at AT TIME ZONE 'Europe/Paris' < sqlc.narg(debate_date)::date
 ORDER BY embedding <=> sqlc.arg(query_embedding)
 LIMIT sqlc.arg(result_limit);
 

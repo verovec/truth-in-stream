@@ -27,7 +27,7 @@ func TestSemanticCacheParaphraseHits(t *testing.T) {
 			t.Parallel()
 			c := newSemanticCache(time.Minute, 0.95, 16)
 			c.put(cacheEntry{source: SourceVerified, verdict: &VerifiedVerdict{Verdict: VerdictCredible}, embedding: tc.key})
-			got, ok := c.get(tc.query, false)
+			got, ok := c.get(tc.query, time.Time{}, false)
 			if !ok {
 				t.Fatalf("get(%v) missed, want a paraphrase hit against %v", tc.query, tc.key)
 			}
@@ -55,7 +55,7 @@ func TestSemanticCacheFalseShareGuarded(t *testing.T) {
 			t.Parallel()
 			c := newSemanticCache(time.Minute, 0.95, 16)
 			c.put(cacheEntry{source: SourceVerified, verdict: &VerifiedVerdict{Verdict: VerdictCredible}, embedding: tc.key})
-			if _, ok := c.get(tc.query, false); ok {
+			if _, ok := c.get(tc.query, time.Time{}, false); ok {
 				t.Errorf("get(%v) hit, want a miss (a different claim must not share a verdict)", tc.query)
 			}
 		})
@@ -69,7 +69,7 @@ func TestSemanticCacheReturnsNearestAboveBar(t *testing.T) {
 	c := newSemanticCache(time.Minute, 0.9, 16)
 	c.put(cacheEntry{source: SourceVerified, verdict: &VerifiedVerdict{Rationale: "far"}, embedding: []float32{0.95, 0.31, 0}})
 	c.put(cacheEntry{source: SourceVerified, verdict: &VerifiedVerdict{Rationale: "near"}, embedding: []float32{1, 0, 0}})
-	got, ok := c.get([]float32{1, 0, 0}, false)
+	got, ok := c.get([]float32{1, 0, 0}, time.Time{}, false)
 	if !ok {
 		t.Fatal("get missed, want the nearest cached claim")
 	}
@@ -84,11 +84,11 @@ func TestSemanticCacheExpiresEntries(t *testing.T) {
 	c := newSemanticCache(time.Minute, 0.9, 16)
 	c.now = func() time.Time { return now }
 	c.put(cacheEntry{verdict: &VerifiedVerdict{Verdict: VerdictCredible}, embedding: []float32{1, 0, 0}})
-	if _, ok := c.get([]float32{1, 0, 0}, false); !ok {
+	if _, ok := c.get([]float32{1, 0, 0}, time.Time{}, false); !ok {
 		t.Fatal("entry missing before expiry")
 	}
 	now = now.Add(2 * time.Minute)
-	if _, ok := c.get([]float32{1, 0, 0}, false); ok {
+	if _, ok := c.get([]float32{1, 0, 0}, time.Time{}, false); ok {
 		t.Error("expired entry still returned")
 	}
 }
@@ -101,13 +101,13 @@ func TestSemanticCacheEvictsOldestOverBound(t *testing.T) {
 	c.put(cacheEntry{verdict: &VerifiedVerdict{Rationale: "first"}, embedding: []float32{1, 0, 0}})
 	c.put(cacheEntry{verdict: &VerifiedVerdict{Rationale: "second"}, embedding: []float32{0, 1, 0}})
 	c.put(cacheEntry{verdict: &VerifiedVerdict{Rationale: "third"}, embedding: []float32{0, 0, 1}})
-	if _, ok := c.get([]float32{1, 0, 0}, false); ok {
+	if _, ok := c.get([]float32{1, 0, 0}, time.Time{}, false); ok {
 		t.Error("oldest entry not evicted past the size bound")
 	}
-	if got, ok := c.get([]float32{0, 1, 0}, false); !ok || got.verdict.Rationale != "second" {
+	if got, ok := c.get([]float32{0, 1, 0}, time.Time{}, false); !ok || got.verdict.Rationale != "second" {
 		t.Error("second entry evicted, want retained")
 	}
-	if got, ok := c.get([]float32{0, 0, 1}, false); !ok || got.verdict.Rationale != "third" {
+	if got, ok := c.get([]float32{0, 0, 1}, time.Time{}, false); !ok || got.verdict.Rationale != "third" {
 		t.Error("third (newest) entry missing")
 	}
 }
@@ -155,10 +155,10 @@ func TestSemanticCacheVetoesNegationPolarityMismatch(t *testing.T) {
 	c := newSemanticCache(time.Minute, 0.95, 16)
 	c.put(cacheEntry{source: SourceVerified, verdict: &VerifiedVerdict{Verdict: VerdictCredible}, embedding: vec, negated: false})
 
-	if _, ok := c.get(vec, true); ok {
+	if _, ok := c.get(vec, time.Time{}, true); ok {
 		t.Error("negation-polarity mismatch hit the cache; a negated claim must not replay an affirmation's verdict")
 	}
-	if _, ok := c.get(vec, false); !ok {
+	if _, ok := c.get(vec, time.Time{}, false); !ok {
 		t.Error("same-polarity paraphrase missed; the veto must not kill legitimate hits")
 	}
 }
@@ -178,12 +178,12 @@ func TestVerifyPathCacheVetoesNegatedParaphraseText(t *testing.T) {
 		t.Fatalf("NewVerifyPath: %v", err)
 	}
 	vec := []float32{0.6, 0.8}
-	vp.cachePut(vec, "le chômage a augmenté", SourceVerified, &VerifiedVerdict{Verdict: VerdictCredible})
+	vp.cachePut(t.Context(), vec, "le chômage a augmenté", SourceVerified, &VerifiedVerdict{Verdict: VerdictCredible})
 
-	if _, ok := vp.cacheGet(vec, "le chômage n'a pas augmenté"); ok {
+	if _, ok := vp.cacheGet(t.Context(), vec, "le chômage n'a pas augmenté"); ok {
 		t.Error("negated paraphrase hit the cache; must be vetoed and re-verified fresh")
 	}
-	if _, ok := vp.cacheGet(vec, "le chômage a beaucoup augmenté"); !ok {
+	if _, ok := vp.cacheGet(t.Context(), vec, "le chômage a beaucoup augmenté"); !ok {
 		t.Error("same-polarity paraphrase missed; a genuine repeat should still hit")
 	}
 }
@@ -200,7 +200,7 @@ func TestSemanticCachePutReplacesSameEmbedding(t *testing.T) {
 	if len(c.entries) != 1 {
 		t.Fatalf("cache holds %d entries, want 1 (same embedding replaced in place)", len(c.entries))
 	}
-	got, ok := c.get(vec, false)
+	got, ok := c.get(vec, time.Time{}, false)
 	if !ok || got.verdict.Rationale != "upgraded" {
 		t.Errorf("hit = %+v, want the upgraded verdict", got.verdict)
 	}
@@ -212,7 +212,7 @@ func TestSemanticCacheDropsEmptyEmbedding(t *testing.T) {
 	// low bar, could false-share against another empty-vector claim.
 	c := newSemanticCache(time.Minute, 0, 16)
 	c.put(cacheEntry{verdict: &VerifiedVerdict{Verdict: VerdictCredible}, embedding: nil})
-	if _, ok := c.get(nil, false); ok {
+	if _, ok := c.get(nil, time.Time{}, false); ok {
 		t.Error("empty-embedding entry was stored and matched")
 	}
 	if len(c.entries) != 0 {

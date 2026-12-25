@@ -116,8 +116,11 @@ type Video struct {
 	// AnalysisProgressMS is the audio position the current run has reached, in
 	// milliseconds; it drives the progress indicator while analysing.
 	AnalysisProgressMS int64
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// DebateDate turns on the "debate day" mode: claims are judged only against
+	// what was public before this day. The zero time leaves the mode off.
+	DebateDate time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // DownloadResult is the outcome of fetching a video from a source: the path to
@@ -155,6 +158,10 @@ type VideoStore interface {
 	// SetVideoStatus updates the status of the record with the given id and
 	// returns the updated record, or ErrVideoNotFound.
 	SetVideoStatus(ctx context.Context, id string, status VideoStatus) (Video, error)
+	// SetVideoDebateDate sets the debate date of the record with the given id,
+	// or clears it with the zero time, and returns the updated record, or
+	// ErrVideoNotFound.
+	SetVideoDebateDate(ctx context.Context, id string, debateDate time.Time) (Video, error)
 	// UpsertSampleVideo inserts or updates a curated sample keyed by its
 	// ObjectKey, so seeding the same sample repeatedly is idempotent and keeps
 	// a stable id. It returns the stored record.

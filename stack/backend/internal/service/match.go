@@ -420,8 +420,12 @@ func (m *Matcher) confidenceParams() confidenceParams {
 // claimMatches retrieves and threshold-filters curated claim hits. It runs the
 // hybrid lexical+vector search when enabled and the store supports it, otherwise
 // the pure vector search; both return hits nearest-first, so the threshold loop
-// below is identical either way.
+// below is identical either way. Curated claims are undated, so none can be
+// proven to predate a debate: they are skipped when the run has a debate date.
 func (m *Matcher) claimMatches(ctx context.Context, segment string, query []float32) ([]Match, error) {
+	if !domain.DebateDateFrom(ctx).IsZero() {
+		return nil, nil
+	}
 	hits, err := m.searchClaims(ctx, segment, query)
 	if err != nil {
 		return nil, fmt.Errorf("service: search claims: %w", err)

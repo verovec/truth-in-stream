@@ -21,6 +21,7 @@ function analysis(overrides: Partial<VideoAnalysis> = {}): VideoAnalysis {
     analysisRuns: 1,
     analysisProgressMs: 0,
     engine: null,
+    debateDate: null,
     counters: null,
     frames: [FRAME],
     speakers: [],

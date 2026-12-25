@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pgvector/pgvector-go"
 	pgxvec "github.com/pgvector/pgvector-go/pgx"
@@ -149,27 +150,46 @@ func firstBatchError(br batchExecer) error {
 	return execErr
 }
 
-// searchIterativeScan is the hnsw.iterative_scan mode a filtered search runs
-// under. relaxed_order keeps recall high when a WHERE filter (a source scope)
-// would otherwise make HNSW under-return the LIMIT. It is applied ONLY to a
-// scoped search: an unfiltered search has nothing to under-return, so enabling
-// it there would only weaken the strict distance ordering that the top-1
-// consumers and the break-on-first-below-threshold match loops rely on, add a
-// pgvector >= 0.8.0 dependency to searches that were version-tolerant, and pay a
-// transaction round-trip for nothing. hnsw.max_scan_tuples keeps its bounded
-// 20000 default, so a scoped scan is capped rather than unbounded.
-const searchIterativeScan = "relaxed_order"
+// iterativeScan is the hnsw.iterative_scan mode of a search. A WHERE filter (a
+// source scope or a debate date) can make HNSW return fewer rows than the LIMIT;
+// scanning on fills it. An unfiltered search has nothing to fill, so it runs
+// without: that keeps it on the pool with no transaction and independent of
+// pgvector >= 0.8.0. hnsw.max_scan_tuples keeps its bounded 20000 default, so a
+// filtered scan is capped rather than unbounded.
+type iterativeScan string
+
+const (
+	noIterativeScan iterativeScan = ""
+	// relaxedScan is the fastest mode, but may return rows slightly out of order.
+	relaxedScan iterativeScan = "relaxed_order"
+	// strictScan returns rows nearest first, as an unfiltered search does.
+	strictScan iterativeScan = "strict_order"
+)
+
+// scanFor picks the mode a search needs for its filters. A debate date applies to
+// every search, including those that trust the first row to be the nearest, so it
+// needs the strict order.
+func scanFor(sources []string, debateDate pgtype.Date) iterativeScan {
+	switch {
+	case debateDate.Valid:
+		return strictScan
+	case len(sources) > 0:
+		return relaxedScan
+	default:
+		return noIterativeScan
+	}
+}
 
 // searchTuned runs one vector search with a per-query hnsw.ef_search and,
-// for a scoped search, hnsw.iterative_scan applied transaction-locally
+// for a filtered search, hnsw.iterative_scan applied transaction-locally
 // (set_config local=true) so neither leaks onto the pooled connection the way a
 // session SET would. It is the one tuned path the three corpus searches share.
 // When neither a raised ef_search (efSearch <= 0) nor iterative scan is needed -
 // the unfiltered hot path the live matcher and political fast-path take - it
 // runs the query straight on the pool with no transaction, exactly as before,
 // preserving both the latency and the session-default strict ordering.
-func (s *Store) searchTuned(ctx context.Context, efSearch int, iterativeScan bool, run func(q *db.Queries) error) error {
-	if efSearch <= 0 && !iterativeScan {
+func (s *Store) searchTuned(ctx context.Context, efSearch int, scan iterativeScan, run func(q *db.Queries) error) error {
+	if efSearch <= 0 && scan == noIterativeScan {
 		return run(s.queries)
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -178,8 +198,8 @@ func (s *Store) searchTuned(ctx context.Context, efSearch int, iterativeScan boo
 				return fmt.Errorf("set ef_search: %w", err)
 			}
 		}
-		if iterativeScan {
-			if _, err := tx.Exec(ctx, "SELECT set_config('hnsw.iterative_scan', $1, true)", searchIterativeScan); err != nil {
+		if scan != noIterativeScan {
+			if _, err := tx.Exec(ctx, "SELECT set_config('hnsw.iterative_scan', $1, true)", string(scan)); err != nil {
 				return fmt.Errorf("set iterative_scan: %w", err)
 			}
 		}
@@ -199,7 +219,7 @@ func (s *Store) Search(ctx context.Context, query []float32, topK, efSearch int)
 	}
 
 	var rows []db.SearchClaimsRow
-	err := s.searchTuned(ctx, efSearch, false, func(q *db.Queries) error {
+	err := s.searchTuned(ctx, efSearch, noIterativeScan, func(q *db.Queries) error {
 		var e error
 		rows, e = q.SearchClaims(ctx, db.SearchClaimsParams{
 			QueryEmbedding: pgvector.NewHalfVector(query),

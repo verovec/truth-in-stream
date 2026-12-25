@@ -234,6 +234,11 @@ describe("RecapDocument", () => {
     expect(pages[1].text).toContain(fr.app.recap.notes.noStatements);
   });
 
+  test("the cover says which day the statements were judged as of", async () => {
+    const { pages } = await renderRecap(debateRecap({ debateDate: "2022-04-20" }));
+    expect(pages[0].text).toContain("avant le 20 avril 2022");
+  });
+
   test("renders in English with the English copy", async () => {
     const { pages } = await renderRecap(debateRecap(), [], en);
     expect(pages[0].text).toContain("Analyzed on November 19, 2026");

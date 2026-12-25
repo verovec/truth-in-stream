@@ -56,7 +56,8 @@ func (s *Store) UpsertPoliticalClaim(ctx context.Context, claim domain.Political
 }
 
 // SearchPoliticalClaims returns the topK curated claims closest to query by
-// cosine distance, nearest first.
+// cosine distance, nearest first. A debate date in ctx keeps only the checks
+// published before it.
 func (s *Store) SearchPoliticalClaims(ctx context.Context, query []float32, topK, efSearch int) ([]domain.PoliticalClaimMatch, error) {
 	if topK <= 0 || topK > math.MaxInt32 {
 		return nil, fmt.Errorf("postgres: search political claims: topK %d out of range", topK)
@@ -65,11 +66,13 @@ func (s *Store) SearchPoliticalClaims(ctx context.Context, query []float32, topK
 		return nil, fmt.Errorf("postgres: search political claims: query has %d dims, want %d", len(query), domain.EmbeddingDim)
 	}
 
+	debateDate := dateValue(domain.DebateDateFrom(ctx))
 	var rows []db.SearchPoliticalClaimsRow
-	err := s.searchTuned(ctx, efSearch, false, func(q *db.Queries) error {
+	err := s.searchTuned(ctx, efSearch, scanFor(nil, debateDate), func(q *db.Queries) error {
 		var e error
 		rows, e = q.SearchPoliticalClaims(ctx, db.SearchPoliticalClaimsParams{
 			QueryEmbedding: pgvector.NewHalfVector(query),
+			DebateDate:     debateDate,
 			ResultLimit:    int32(topK),
 		})
 		return e

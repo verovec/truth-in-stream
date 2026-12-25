@@ -81,6 +81,17 @@ describe("RecapCover", () => {
     expect(screen.getByText("Analyse du 19 novembre 2026")).toBeInTheDocument();
   });
 
+  test("says which day the statements were judged as of", () => {
+    render(
+      <RecapCover
+        recap={debateRecap({ debateDate: "2022-04-20" })}
+        principals={[]}
+        brandName="jeminforme.fr"
+      />,
+    );
+    expect(screen.getByText(/20 avril 2022/)).toBeInTheDocument();
+  });
+
   test("prints the date in the report's time zone, not UTC", () => {
     // 23:30 UTC on the 19th is already the 20th in France.
     const recap = debateRecap({ analyzedAt: "2026-11-19T23:30:00Z" });

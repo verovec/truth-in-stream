@@ -11,6 +11,8 @@ import {
   type VideoAnalysis,
   type VideoAnalysisStatus,
 } from "@/lib/video/analysis";
+import { secondaryButtonClass } from "./button-classes";
+import { DebateDateField } from "./debate-date-field";
 import { useVideoAnalysisDetail } from "./use-video-analysis-detail";
 import {
   VideoKindBadge,
@@ -36,13 +38,13 @@ type LoadAnalysis = (
 // BackofficeVideoList is the admin management list: every video, one row each
 // with its title, kind/status/analysis badges, the analyse and re-analyse
 // controls, and a two-step delete control. remove performs the deletion;
-// onDeleted re-lists the catalog so a removed row leaves. startAnalysis fires
-// the pre-analysis trigger and onAnalysisStarted tells the owning section a
-// run is live so its polling starts at once.
+// onChanged re-lists the catalog after a deletion or a new debate date.
+// startAnalysis fires the pre-analysis trigger and onAnalysisStarted tells the
+// owning section a run is live so its polling starts at once.
 export function BackofficeVideoList({
   videos,
   remove,
-  onDeleted,
+  onChanged,
   startAnalysis = startVideoAnalysis,
   onAnalysisStarted,
   loadAnalysis = getVideoAnalysis,
@@ -50,7 +52,7 @@ export function BackofficeVideoList({
 }: {
   videos: AnalysedLibraryVideo[];
   remove: (id: string, signal?: AbortSignal) => Promise<void>;
-  onDeleted: () => void;
+  onChanged: () => void;
   startAnalysis?: StartAnalysis;
   onAnalysisStarted: (id: string) => void;
   loadAnalysis?: LoadAnalysis;
@@ -71,7 +73,7 @@ export function BackofficeVideoList({
           <BackofficeVideoRow
             video={video}
             remove={remove}
-            onDeleted={onDeleted}
+            onChanged={onChanged}
             startAnalysis={startAnalysis}
             onAnalysisStarted={onAnalysisStarted}
             loadAnalysis={loadAnalysis}
@@ -85,9 +87,6 @@ export function BackofficeVideoList({
 
 const analysisBadgeBase =
   "inline-flex items-center rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide dark:bg-night/80";
-
-const secondaryButtonClass =
-  "rounded-md border border-black/10 bg-white px-2.5 py-1 text-xs font-medium text-ink/80 hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bleu-flag dark:border-white/15 dark:bg-white/5 dark:text-paper/80 dark:hover:bg-white/10 dark:focus-visible:outline-paper/60";
 
 const quietButtonClass =
   "rounded-md px-2.5 py-1 text-xs font-medium text-ink/60 hover:bg-black/5 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bleu-flag dark:text-paper/60 dark:hover:bg-white/10 dark:focus-visible:outline-paper/60";
@@ -129,7 +128,7 @@ function formatAnalyzedAt(analyzedAt: string, locale: string): string {
 function BackofficeVideoRow({
   video,
   remove,
-  onDeleted,
+  onChanged,
   startAnalysis,
   onAnalysisStarted,
   loadAnalysis,
@@ -137,7 +136,7 @@ function BackofficeVideoRow({
 }: {
   video: AnalysedLibraryVideo;
   remove: (id: string, signal?: AbortSignal) => Promise<void>;
-  onDeleted: () => void;
+  onChanged: () => void;
   startAnalysis: StartAnalysis;
   onAnalysisStarted: (id: string) => void;
   loadAnalysis: LoadAnalysis;
@@ -177,10 +176,10 @@ function BackofficeVideoRow({
     setError(null);
     try {
       await remove(video.id);
-      // onDeleted re-lists; this row unmounts once the video leaves the catalog,
+      // onChanged re-lists; this row unmounts once the video leaves the catalog,
       // so no success-path state reset is needed.
       setConfirming(false);
-      onDeleted();
+      onChanged();
     } catch (err) {
       setConfirming(false);
       setDeleting(false);
@@ -239,6 +238,15 @@ function BackofficeVideoRow({
         )}
       </div>
       <AnalysisSummary video={video} detail={detail} locale={locale} />
+      <DebateDateField
+        key={video.debateDate}
+        video={video}
+        analysisIsOutdated={
+          detail?.analysisStatus === "complete" &&
+          detail.debateDate !== video.debateDate
+        }
+        onSaved={onChanged}
+      />
       {feedback ? (
         <p role="alert" className="text-xs text-rouge dark:text-rose-300">
           {t.backoffice.videos.list.analysis.errors[feedback]}

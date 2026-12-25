@@ -69,6 +69,7 @@ type videoRecapResponse struct {
 	VideoID    string             `json:"video_id"`
 	Title      string             `json:"title"`
 	AnalyzedAt time.Time          `json:"analyzed_at,omitzero"`
+	DebateDate string             `json:"debate_date,omitzero"`
 	Duration   float64            `json:"duration"`
 	Speakers   []recapSpeakerJSON `json:"speakers"`
 	Principals recapGroupJSON     `json:"principals"`
@@ -132,6 +133,7 @@ func toVideoRecapResponse(recap service.Recap) videoRecapResponse {
 		VideoID:    recap.VideoID,
 		Title:      recap.Title,
 		AnalyzedAt: recap.AnalyzedAt,
+		DebateDate: domain.FormatDebateDate(recap.DebateDate),
 		Duration:   recap.Duration.Seconds(),
 		Speakers:   speakers,
 		Principals: toRecapGroupJSON(recap.Principals),

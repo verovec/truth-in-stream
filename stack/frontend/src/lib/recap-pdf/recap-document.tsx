@@ -38,6 +38,7 @@ import {
   truncateQuote,
   unverifiedShare,
 } from "@/lib/video/recap";
+import { describeDebateDate } from "@/lib/video/debate-date";
 import { speakerDisplayName } from "@/lib/video/speaker-display-name";
 import { DISPLAY_FONT, displayFontFor, displayText, printable, TEXT_FONT } from "./fonts";
 import {
@@ -257,6 +258,11 @@ function CoverPage({ recap, sheets, t, locale, brandName }: RecapDocumentProps) 
               timeZone: REPORT_TIME_ZONE,
             }).format(new Date(recap.analyzedAt)),
           })}
+        </Text>
+      ) : null}
+      {recap.debateDate ? (
+        <Text style={{ marginTop: 4, fontSize: 9, color: MUTED }}>
+          {describeDebateDate(recap.debateDate, t, locale)}
         </Text>
       ) : null}
     </Page>

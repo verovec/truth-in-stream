@@ -180,6 +180,7 @@ func (p *Pack) search(ctx context.Context, q source.Query) (braveResponse, error
 	values.Set("search_lang", lang)
 	values.Set("count", strconv.Itoa(p.count))
 	values.Set("extra_snippets", "true")
+	source.LimitBraveToDebate(ctx, values)
 	reqURL := p.baseURL + "?" + values.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)

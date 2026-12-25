@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/verovec/truth-in-stream/backend/internal/claimtype"
+	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
 )
 
@@ -116,6 +118,8 @@ func NewRouter(retrievers []source.Retriever, cfg RouterConfig) (*Router, error)
 // was retrieved at all and every source that ran failed - including the case
 // where web search is itself the preferred adapter and it errored, so a total
 // retrieval failure is never silently reported as "no evidence".
+//
+// When ctx carries a debate date, only evidence published before it is kept.
 func (r *Router) Retrieve(ctx context.Context, claim string, ct claimtype.Type, hints map[string]string) ([]source.Evidence, error) {
 	if strings.TrimSpace(claim) == "" || !ct.Verifiable() {
 		return nil, nil
@@ -135,7 +139,7 @@ func (r *Router) Retrieve(ctx context.Context, claim string, ct claimtype.Type, 
 		if kind == source.KindWebSearch {
 			webRan = true
 		}
-		evidence, err := retriever.Retrieve(ctx, q)
+		evidence, err := retrieveKnown(ctx, retriever, q)
 		if err != nil {
 			// A preferred-source failure broadens to web rather than failing the
 			// claim; the error is held (not dropped) so a total failure can still be
@@ -155,7 +159,7 @@ func (r *Router) Retrieve(ctx context.Context, claim string, ct claimtype.Type, 
 	// already run; skip the redundant second call. With no web pack configured
 	// there is nothing to broaden to and the thin result stands as-is.
 	if !webRan && r.web != nil {
-		evidence, err := r.web.Retrieve(ctx, q)
+		evidence, err := retrieveKnown(ctx, r.web, q)
 		if err != nil {
 			lastErr = err
 		} else {
@@ -180,6 +184,35 @@ func preferredKinds(ct claimtype.Type) []source.Kind {
 		return kinds
 	}
 	return []source.Kind{source.KindWebSearch}
+}
+
+// retrieveKnown asks one adapter for evidence and, when the run has a debate date,
+// keeps only what was provably published before it. Every adapter is called through
+// it, so a new source is covered without having to filter by date itself.
+func retrieveKnown(ctx context.Context, retriever source.Retriever, q source.Query) ([]source.Evidence, error) {
+	evidence, err := retriever.Retrieve(ctx, q)
+	debateDate := domain.DebateDateFrom(ctx)
+	if err != nil || debateDate.IsZero() {
+		return evidence, err
+	}
+	known := make([]source.Evidence, 0, len(evidence))
+	for _, e := range evidence {
+		if provablyBefore(debateDate, e.Source.Date) {
+			known = append(known, e)
+		}
+	}
+	return known, nil
+}
+
+// provablyBefore reports whether a publication date, as the source writes it, is
+// earlier than debateDate. Only a date starting with YYYY-MM-DD can prove it: an
+// empty, relative ("3 days ago") or coarser one does not.
+func provablyBefore(debateDate time.Time, publicationDate string) bool {
+	if len(publicationDate) < len(time.DateOnly) {
+		return false
+	}
+	publicationDay, err := time.Parse(time.DateOnly, publicationDate[:len(time.DateOnly)])
+	return err == nil && publicationDay.Before(debateDate)
 }
 
 // appendUnique appends each piece of evidence whose EvidenceID has not been seen,

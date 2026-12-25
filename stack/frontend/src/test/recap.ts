@@ -80,6 +80,7 @@ export function debateRecap(overrides: Partial<Recap> = {}): Recap {
     videoId: "vid-1",
     title: "Le grand débat",
     analyzedAt: "2026-11-19T20:00:00Z",
+    debateDate: null,
     duration: 10_260,
     speakers: [a, b, f],
     principals: {

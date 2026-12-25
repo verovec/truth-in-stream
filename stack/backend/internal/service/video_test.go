@@ -97,6 +97,16 @@ func (f *fakeVideoStore) SetVideoStatus(_ context.Context, id string, status dom
 	return v, nil
 }
 
+func (f *fakeVideoStore) SetVideoDebateDate(_ context.Context, id string, debateDate time.Time) (domain.Video, error) {
+	v, ok := f.videos[id]
+	if !ok {
+		return domain.Video{}, domain.ErrVideoNotFound
+	}
+	v.DebateDate = debateDate
+	f.videos[id] = v
+	return v, nil
+}
+
 func (f *fakeVideoStore) GetVideoByObjectKey(_ context.Context, key string) (domain.Video, error) {
 	if f.getErr != nil {
 		return domain.Video{}, f.getErr
@@ -650,3 +660,33 @@ var (
 	_ domain.VideoStore = (*fakeVideoStore)(nil)
 	_ domain.MediaStore = (*fakeMediaStore)(nil)
 )
+
+func TestSetDebateDate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		id         string
+		debateDate time.Time
+		wantErr    error
+	}{
+		{name: "set", id: "v1", debateDate: debateDay},
+		{name: "clear", id: "v1"},
+		{name: "unknown video", id: "v2", debateDate: debateDay, wantErr: domain.ErrVideoNotFound},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			store := newFakeVideoStore()
+			store.videos["v1"] = domain.Video{ID: "v1", DebateDate: debateDay.AddDate(1, 0, 0)}
+			svc := newTestService(t, store, &fakeMediaStore{})
+
+			video, err := svc.SetDebateDate(t.Context(), tc.id, tc.debateDate)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("SetDebateDate error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr == nil && (!video.DebateDate.Equal(tc.debateDate) || !store.videos["v1"].DebateDate.Equal(tc.debateDate)) {
+				t.Errorf("returned %v and stored %v, want %v", video.DebateDate, store.videos["v1"].DebateDate, tc.debateDate)
+			}
+		})
+	}
+}

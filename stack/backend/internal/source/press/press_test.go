@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
 )
 
@@ -184,5 +185,27 @@ func TestLoadConfigErrorOmitsKey(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "super-secret-value") {
 		t.Fatalf("error leaked the API key: %v", err)
+	}
+}
+
+func TestRetrieveBeforeTheDebate(t *testing.T) {
+	t.Parallel()
+	var gotFreshness string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotFreshness = r.URL.Query().Get("freshness")
+		_, _ = w.Write([]byte(`{"web":{"results":[]}}`))
+	}))
+	defer srv.Close()
+
+	pack, err := New(Config{APIKey: "k", BaseURL: srv.URL})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx := domain.WithDebateDate(t.Context(), time.Date(2022, 4, 20, 0, 0, 0, 0, time.UTC))
+	if _, err := pack.Retrieve(ctx, source.Query{Text: "a déclaré"}); err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if want := "1970-01-01to2022-04-19"; gotFreshness != want {
+		t.Errorf("freshness = %q, want %q", gotFreshness, want)
 	}
 }

@@ -18,13 +18,14 @@ import (
 // it: the replayer serves the durable store first and the replay cache second,
 // so a miss means the video has no stored pre-analysis and no un-expired
 // cached session, and running an analysis makes the exports available.
-const noSnapshotMessage = "no stored or cached analysis for this video; run an analysis to make exports available"
+const noSnapshotMessage = "no analysis for this video, or its debate date has changed since; run an analysis to make exports available"
 
 // renderExport reads the named formatter's bytes for a video and streams them as a
 // download attachment. It is the shared body of both export handlers: it resolves
 // the video for its filename, loads the cached snapshot through the replayer, and
 // never triggers transcription or an LLM call. A missing video or missing snapshot
-// is a 404; a disabled replay cache is a 503; the handler owns transport only.
+// is a 404, as is an analysis judged as of another debate date than the video's
+// current one; a disabled replay cache is a 503; the handler owns transport only.
 // The formatter receives the video's resolved speaker names, empty when there
 // are none, so an export names a speaker exactly where the analysis view does.
 func renderExport(
@@ -50,7 +51,8 @@ func renderExport(
 			return
 		}
 
-		events, found, err := replayer.Snapshot(r.Context(), id)
+		ctx := domain.WithDebateDate(r.Context(), playable.Video.DebateDate)
+		events, found, err := replayer.Snapshot(ctx, id)
 		switch {
 		case err != nil:
 			httpx.Error(w, http.StatusInternalServerError, "internal error")

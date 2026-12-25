@@ -21,6 +21,7 @@ function video(
     updatedAt: "2026-06-10T18:00:00Z",
     analysisStatus: "none",
     analyzedAt: null,
+    debateDate: null,
     durationMs: null,
     ...overrides,
   };
@@ -32,6 +33,7 @@ function track(overrides: Partial<VideoAnalysisTrack> = {}): VideoAnalysisTrack 
     analysisError: null,
     frames: null,
     speakers: [],
+    debateDate: null,
     completedWhileWatching: false,
     loadFailed: false,
     starting: false,

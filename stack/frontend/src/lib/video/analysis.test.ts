@@ -36,6 +36,7 @@ describe("listVideosWithAnalysis", () => {
                 analysis_status: "complete",
                 analyzed_at: "2026-07-17T09:00:00Z",
                 duration_ms: 120_000,
+                debate_date: "2022-04-20",
               }),
               videoWire({ id: "vid-2", analysis_status: "analysing" }),
             ],
@@ -53,6 +54,7 @@ describe("listVideosWithAnalysis", () => {
       analysisStatus: "complete",
       analyzedAt: "2026-07-17T09:00:00Z",
       durationMs: 120_000,
+      debateDate: "2022-04-20",
     });
     // An omitted duration normalizes to null (raw uploads), not undefined.
     expect(videos[1]).toMatchObject({
@@ -60,6 +62,7 @@ describe("listVideosWithAnalysis", () => {
       analysisStatus: "analysing",
       analyzedAt: null,
       durationMs: null,
+      debateDate: null,
     });
   });
 
@@ -109,7 +112,7 @@ describe("getVideoAnalysis", () => {
             analyzed_at: "2026-07-17T09:00:00Z",
             analysis_runs: 2,
             analysis_progress_ms: 61_000,
-            engine: { transcriber: "assemblyai-u3" },
+            engine: { transcriber: "assemblyai-u3", debate_date: "2022-04-20" },
             counters: { total: 3, credible: 1, disputed: 1, unverifiable: 1 },
             frames: [
               { type: "subtitle", id: "s1", start: 1, end: 2, text: "hello" },
@@ -129,6 +132,7 @@ describe("getVideoAnalysis", () => {
       analyzedAt: "2026-07-17T09:00:00Z",
       analysisRuns: 2,
       analysisProgressMs: 61_000,
+      debateDate: "2022-04-20",
       counters: { total: 3, credible: 1, disputed: 1, unverifiable: 1 },
     });
     // The malformed entries are dropped individually, exactly as the socket

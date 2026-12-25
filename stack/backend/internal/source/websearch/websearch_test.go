@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
 )
 
@@ -185,5 +186,45 @@ func TestLoadConfigErrorOmitsKey(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "super-secret-value") {
 		t.Fatalf("error leaked the API key: %v", err)
+	}
+}
+
+func TestRetrieveBeforeTheDebate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		debateDate    time.Time
+		wantFreshness string
+		wantDate      string
+	}{
+		{name: "no debate date", wantDate: "2 years ago"},
+		{name: "debate date", debateDate: time.Date(2022, 5, 1, 0, 0, 0, 0, time.UTC), wantFreshness: "1970-01-01to2022-04-30", wantDate: "2022-04-12T08:00:00"},
+		{name: "debate before 1970", debateDate: time.Date(1965, 12, 5, 0, 0, 0, 0, time.UTC), wantFreshness: "1965-12-04to1965-12-04", wantDate: "2022-04-12T08:00:00"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var gotFreshness string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotFreshness = r.URL.Query().Get("freshness")
+				_, _ = w.Write([]byte(`{"web":{"results":[{"title":"t","url":"https://a.test/x","age":"2 years ago","page_age":"2022-04-12T08:00:00"}]}}`))
+			}))
+			defer srv.Close()
+
+			pack, err := New(Config{APIKey: "k", BaseURL: srv.URL})
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			evidence, err := pack.Retrieve(domain.WithDebateDate(t.Context(), tc.debateDate), source.Query{Text: "chômage"})
+			if err != nil {
+				t.Fatalf("Retrieve: %v", err)
+			}
+			if gotFreshness != tc.wantFreshness {
+				t.Errorf("freshness = %q, want %q", gotFreshness, tc.wantFreshness)
+			}
+			if len(evidence) != 1 || evidence[0].Source.Date != tc.wantDate {
+				t.Errorf("evidence = %+v, want one dated %q", evidence, tc.wantDate)
+			}
+		})
 	}
 }

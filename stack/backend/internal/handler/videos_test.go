@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/service"
@@ -22,11 +23,12 @@ type fakeVideoService struct {
 	list     []domain.Video
 	playable service.PlayableVideo
 
-	requestErr error
-	confirmErr error
-	listErr    error
-	getErr     error
-	deleteErr  error
+	requestErr    error
+	confirmErr    error
+	listErr       error
+	getErr        error
+	debateDateErr error
+	deleteErr     error
 
 	lastUpload    service.UploadRequest
 	lastConfirmID string
@@ -63,6 +65,13 @@ func (f *fakeVideoService) Get(_ context.Context, id string) (service.PlayableVi
 		return service.PlayableVideo{}, f.getErr
 	}
 	return f.playable, nil
+}
+
+func (f *fakeVideoService) SetDebateDate(_ context.Context, id string, debateDate time.Time) (domain.Video, error) {
+	if f.debateDateErr != nil {
+		return domain.Video{}, f.debateDateErr
+	}
+	return domain.Video{ID: id, DebateDate: debateDate}, nil
 }
 
 func (f *fakeVideoService) Delete(_ context.Context, id string) error {
@@ -445,5 +454,46 @@ func TestVideoRoutesResolve(t *testing.T) {
 		if rec.Code != c.wantCode {
 			t.Errorf("%s %s = %d, want %d", c.method, c.path, rec.Code, c.wantCode)
 		}
+	}
+}
+
+func TestSetDebateDateHandler(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name           string
+		svc            *fakeVideoService
+		body           string
+		wantCode       int
+		wantDebateDate string
+	}{
+		{name: "set", svc: &fakeVideoService{}, body: `{"debate_date":"2022-04-20"}`, wantCode: http.StatusOK, wantDebateDate: "2022-04-20"},
+		{name: "clear", svc: &fakeVideoService{}, body: `{"debate_date":""}`, wantCode: http.StatusOK},
+		{name: "missing field", svc: &fakeVideoService{}, body: `{}`, wantCode: http.StatusBadRequest},
+		{name: "malformed date", svc: &fakeVideoService{}, body: `{"debate_date":"20/04/2022"}`, wantCode: http.StatusBadRequest},
+		{name: "unknown video", svc: &fakeVideoService{debateDateErr: domain.ErrVideoNotFound}, body: `{"debate_date":"2022-04-20"}`, wantCode: http.StatusNotFound},
+		{name: "internal", svc: &fakeVideoService{debateDateErr: errors.New("boom")}, body: `{"debate_date":"2022-04-20"}`, wantCode: http.StatusInternalServerError},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/videos/v1/debate-date", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			req.SetPathValue("id", "v1")
+			setDebateDateHandler(tc.svc)(rec, req)
+			if rec.Code != tc.wantCode {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.wantCode)
+			}
+			if tc.wantCode != http.StatusOK {
+				return
+			}
+			var video videoJSON
+			if err := json.Unmarshal(rec.Body.Bytes(), &video); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if video.ID != "v1" || video.DebateDate != tc.wantDebateDate {
+				t.Errorf("video = %+v, want debate date %q", video, tc.wantDebateDate)
+			}
+		})
 	}
 }

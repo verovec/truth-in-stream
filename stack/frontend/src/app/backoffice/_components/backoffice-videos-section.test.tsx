@@ -34,6 +34,7 @@ function videoRecord(overrides: Partial<AnalysedLibraryVideo> = {}): AnalysedLib
     durationMs: null,
     analysisStatus: "none",
     analyzedAt: null,
+    debateDate: null,
     ...overrides,
   };
 }
@@ -48,6 +49,7 @@ function analysisDetail(
     analysisRuns: 0,
     analysisProgressMs: 0,
     engine: null,
+    debateDate: null,
     counters: null,
     frames: null,
     speakers: [],

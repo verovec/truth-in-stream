@@ -53,6 +53,9 @@ export type VideoAnalysisTrack = {
   // The names of the stored session's diarized speakers, as fetched with the
   // frames; empty until then or when the naming step has not run.
   speakers: VideoSpeaker[];
+  // The day the stored session was judged as of, as fetched with the frames;
+  // null until then or when the "debate day" mode was off.
+  debateDate: string | null;
   // True once this session has watched a run complete. The speakers delivered
   // with that completing response predate the naming step, which only starts
   // after the analysis is stored, so a consumer must keep looking for them.
@@ -110,6 +113,7 @@ export function useVideoAnalysis({
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [frames, setFrames] = useState<LiveFrame[] | null>(null);
   const [speakers, setSpeakers] = useState<VideoSpeaker[]>(NO_SPEAKERS);
+  const [debateDate, setDebateDate] = useState<string | null>(null);
   const [completedWhileWatching, setCompletedWhileWatching] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -129,6 +133,7 @@ export function useVideoAnalysis({
     setAnalysisError(null);
     setFrames(null);
     setSpeakers(NO_SPEAKERS);
+    setDebateDate(null);
     setCompletedWhileWatching(false);
     setLoadFailed(false);
     setStarting(false);
@@ -171,6 +176,7 @@ export function useVideoAnalysis({
       if (analysis.frames !== null) {
         setFrames(analysis.frames);
         setSpeakers(analysis.speakers);
+        setDebateDate(analysis.debateDate);
         setLoadFailed(false);
       }
       if (analysis.analysisStatus !== status) {
@@ -318,6 +324,7 @@ export function useVideoAnalysis({
     analysisError,
     frames,
     speakers,
+    debateDate,
     completedWhileWatching,
     loadFailed,
     starting,

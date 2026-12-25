@@ -25,6 +25,7 @@ import {
   updateVideoSpeaker,
   type VideoSpeaker,
 } from "@/lib/video/speakers";
+import { DebateDateNote } from "@/components/debate-date-note";
 import { ExportControls } from "@/components/export/export-controls";
 import type { Role } from "@/lib/auth/token";
 import type { AudioCaptureFactory, LiveSocketFactory } from "@/lib/live/ports";
@@ -211,6 +212,12 @@ export function LibraryExperience({
   const analysed =
     track.frames !== null || selectedVideo?.analysisStatus === "complete";
 
+  // A stored analysis keeps the date it was made with, even after an admin
+  // changes the video's; a live session uses the video's current one.
+  const judgedAsOf = analysed
+    ? track.debateDate
+    : (selectedVideo?.debateDate ?? null);
+
   // The names of the stored session's diarized voices, with the admin
   // corrections. Frames keep their letters; the lookup below is what every
   // speaker-printing surface under the provider renders from.
@@ -307,6 +314,7 @@ export function LibraryExperience({
                       the frames a live session streams into the shared store. */}
                   {track.frames !== null ? <ClaimTimelineStrip /> : null}
                   <AnalysisControl role={role} video={selectedVideo} track={track} />
+                  <DebateDateNote debateDate={judgedAsOf} />
                   <ExportControls role={role} videoId={activeVideoId} />
                   {/* Mounted with the hydrated stored analysis only: a live or
                       never-analysed video has no diarized voices to name yet. */}

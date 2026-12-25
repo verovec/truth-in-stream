@@ -87,7 +87,8 @@ func (s *Store) EnsureSource(ctx context.Context, source string) error {
 // Store.Search over the claims corpus; unembedded chunks are excluded by the
 // query. A non-empty sources scopes the search to those sources and runs under
 // iterative scan so the filter does not under-return; nil (or an empty slice)
-// is the unchanged global search, which stays strictly ordered.
+// is the unchanged global search, which stays strictly ordered. A debate date
+// in ctx keeps only what was public before it.
 func (s *Store) SearchEvidence(ctx context.Context, query []float32, topK, efSearch int, sources []string) ([]domain.EvidenceHit, error) {
 	if topK <= 0 || topK > math.MaxInt32 {
 		return nil, fmt.Errorf("postgres: search evidence: topK %d out of range", topK)
@@ -103,7 +104,7 @@ func (s *Store) SearchEvidence(ctx context.Context, query []float32, topK, efSea
 	if len(sources) == 0 {
 		sources = nil
 	}
-	scoped := sources != nil
+	debateDate := dateValue(domain.DebateDateFrom(ctx))
 
 	vec := pgvector.NewHalfVector(query)
 	var rows []db.SearchEvidenceChunksRow
@@ -120,17 +121,18 @@ func (s *Store) SearchEvidence(ctx context.Context, query []float32, topK, efSea
 		// (coverage: topK=1, efSearch=200) keeps its wider budget - see
 		// bqCoarseLimit.
 		coarse := bqCoarseLimit(s.bqMultiplier, topK, efSearch)
-		err = s.searchTuned(ctx, bqEfSearch(coarse), true, func(q *db.Queries) error {
+		err = s.searchTuned(ctx, bqEfSearch(coarse), relaxedScan, func(q *db.Queries) error {
 			var e error
-			rows, e = s.searchEvidenceBQ(ctx, q, &vec, coarse, topK, sources)
+			rows, e = s.searchEvidenceBQ(ctx, q, &vec, coarse, topK, sources, debateDate)
 			return e
 		})
 	} else {
-		err = s.searchTuned(ctx, efSearch, scoped, func(q *db.Queries) error {
+		err = s.searchTuned(ctx, efSearch, scanFor(sources, debateDate), func(q *db.Queries) error {
 			var e error
 			rows, e = q.SearchEvidenceChunks(ctx, db.SearchEvidenceChunksParams{
 				QueryEmbedding: &vec,
 				Sources:        sources,
+				DebateDate:     debateDate,
 				ResultLimit:    int32(topK),
 			})
 			return e
@@ -244,10 +246,11 @@ func bqEfSearch(coarse int) int {
 // coarse LIMIT is filled. It returns the shared SearchEvidenceChunksRow shape (a
 // direct conversion from the field-identical generated row) so the caller maps
 // the result exactly as the single-stage path does.
-func (s *Store) searchEvidenceBQ(ctx context.Context, q *db.Queries, vec *pgvector.HalfVector, coarse, topK int, sources []string) ([]db.SearchEvidenceChunksRow, error) {
+func (s *Store) searchEvidenceBQ(ctx context.Context, q *db.Queries, vec *pgvector.HalfVector, coarse, topK int, sources []string, debateDate pgtype.Date) ([]db.SearchEvidenceChunksRow, error) {
 	bq, err := q.SearchEvidenceChunksBinaryQuantized(ctx, db.SearchEvidenceChunksBinaryQuantizedParams{
 		QueryEmbedding: vec,
 		Sources:        sources,
+		DebateDate:     debateDate,
 		CoarseLimit:    int32(coarse),
 		ResultLimit:    int32(topK),
 	})

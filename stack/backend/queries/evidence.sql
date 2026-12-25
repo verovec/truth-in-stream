@@ -88,11 +88,14 @@ WHERE source = $2 AND external_id = $3 AND chunk_index = $4;
 -- unfiltered caller pays nothing, while a scoped caller runs under
 -- hnsw.iterative_scan (set by the tuned search path) so the WHERE does not
 -- under-return.
+-- The optional debate_date keeps only what was public before that day (see
+-- evidence_known_before), here and in the two other evidence searches.
 SELECT source, external_id, chunk_index, title, url, content, kind, metadata, published_at,
        (embedding <=> sqlc.arg(query_embedding))::float8 AS distance
 FROM evidence_chunks
 WHERE embedding IS NOT NULL
   AND (sqlc.narg(sources)::text[] IS NULL OR source = ANY(sqlc.narg(sources)::text[]))
+  AND evidence_known_before(sqlc.narg(debate_date)::date, chunk_index, published_at, metadata)
 ORDER BY embedding <=> sqlc.arg(query_embedding)
 LIMIT sqlc.arg(result_limit);
 
@@ -217,6 +220,7 @@ WITH candidates AS MATERIALIZED (
     FROM evidence_chunks
     WHERE evidence_chunks.embedding IS NOT NULL
       AND (sqlc.narg(sources)::text[] IS NULL OR evidence_chunks.source = ANY(sqlc.narg(sources)::text[]))
+      AND evidence_known_before(sqlc.narg(debate_date)::date, evidence_chunks.chunk_index, evidence_chunks.published_at, evidence_chunks.metadata)
     ORDER BY binary_quantize(evidence_chunks.embedding)::bit(1024) <~> binary_quantize(sqlc.arg(query_embedding)::halfvec(1024))
     LIMIT sqlc.arg(coarse_limit)
 ),
@@ -247,5 +251,6 @@ FROM evidence_chunks, websearch_to_tsquery('french', immutable_unaccent(sqlc.arg
 WHERE search_vector @@ q
   AND embedding IS NOT NULL
   AND (sqlc.narg(sources)::text[] IS NULL OR source = ANY(sqlc.narg(sources)::text[]))
+  AND evidence_known_before(sqlc.narg(debate_date)::date, chunk_index, published_at, metadata)
 ORDER BY ts_rank_cd(search_vector, q) DESC, source, external_id, chunk_index
 LIMIT sqlc.arg(result_limit);

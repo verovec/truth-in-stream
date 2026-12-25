@@ -17,6 +17,7 @@ package handler
 //	POST   /api/videos/uploads      mint a presigned PUT and a pending record (admin)
 //	POST   /api/videos/{id}/confirm verify the object landed, mark the record ready (admin)
 //	POST   /api/videos/youtube      ingest a video from a YouTube link (202, async) (admin)
+//	PUT    /api/videos/{id}/debate-date  set or clear the day of the debate (admin)
 //	DELETE /api/videos/{id}         remove a record and its media object (admin)
 //	GET    /api/videos              list curated samples and uploads together
 //	GET    /api/videos/{id}         metadata plus a presigned playback URL
@@ -39,6 +40,7 @@ type VideoService interface {
 	Confirm(ctx context.Context, id string) (domain.Video, error)
 	List(ctx context.Context) ([]domain.Video, error)
 	Get(ctx context.Context, id string) (service.PlayableVideo, error)
+	SetDebateDate(ctx context.Context, id string, debateDate time.Time) (domain.Video, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -79,7 +81,8 @@ type uploadResponse struct {
 // are omitted when zero, so an upload's wire form is unchanged. AnalysisStatus
 // rides on every list item so tiles and the backoffice badge pre-analysis
 // state without a per-row call; AnalyzedAt dates a completed analysis and is
-// omitted until one exists.
+// omitted until one exists. DebateDate is the YYYY-MM-DD day the next analysis
+// judges the video as of, omitted when unset.
 type videoJSON struct {
 	ID             string    `json:"id"`
 	Title          string    `json:"title"`
@@ -92,6 +95,7 @@ type videoJSON struct {
 	Error          string    `json:"error,omitzero"`
 	AnalysisStatus string    `json:"analysis_status"`
 	AnalyzedAt     time.Time `json:"analyzed_at,omitzero"`
+	DebateDate     string    `json:"debate_date,omitzero"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
@@ -210,6 +214,43 @@ func getVideoHandler(svc VideoService) http.HandlerFunc {
 	}
 }
 
+// debateDateBody requires debate_date to be present, so a misspelled field cannot
+// turn the mode off by accident.
+type debateDateBody struct {
+	DebateDate *string `json:"debate_date"`
+}
+
+// setDebateDateHandler sets the day of the video's debate (YYYY-MM-DD) or clears
+// it with an empty string. It does not touch a stored analysis: re-analysing is
+// a separate, deliberate action.
+func setDebateDateHandler(svc VideoService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body debateDateBody
+		if !decodeJSONBody(w, r, maxVideoBodyBytes, &body) {
+			return
+		}
+		if body.DebateDate == nil {
+			httpx.Error(w, http.StatusBadRequest, "debate_date is required")
+			return
+		}
+		debateDate, err := domain.ParseDebateDate(*body.DebateDate)
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "debate_date must be a YYYY-MM-DD day between 1900 and today, or empty")
+			return
+		}
+
+		video, err := svc.SetDebateDate(r.Context(), r.PathValue("id"), debateDate)
+		switch {
+		case errors.Is(err, domain.ErrVideoNotFound):
+			httpx.Error(w, http.StatusNotFound, "unknown video")
+		case err != nil:
+			httpx.Error(w, http.StatusInternalServerError, "internal error")
+		default:
+			httpx.JSON(w, http.StatusOK, toVideoJSON(video))
+		}
+	}
+}
+
 // deleteVideoHandler removes a video record and its media object. It is
 // registered admin-gated, so a non-admin never reaches it. An unknown id is
 // 404; success is 204 with no body, mirroring the document delete handler.
@@ -240,6 +281,7 @@ func toVideoJSON(v domain.Video) videoJSON {
 		Error:          v.Error,
 		AnalysisStatus: string(v.AnalysisStatus),
 		AnalyzedAt:     v.AnalyzedAt,
+		DebateDate:     domain.FormatDebateDate(v.DebateDate),
 		CreatedAt:      v.CreatedAt,
 		UpdatedAt:      v.UpdatedAt,
 	}

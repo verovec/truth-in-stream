@@ -113,11 +113,17 @@ describe("parseRecap", () => {
     ]);
   });
 
+  test("reads the day the analysis was judged as of", () => {
+    expect(parseRecap({ ...wire, debate_date: "2022-04-20" }).debateDate).toBe("2022-04-20");
+    expect(parseRecap(wire).debateDate).toBeNull();
+  });
+
   test("a malformed payload yields an empty report rather than a crash", () => {
     expect(parseRecap("nope")).toEqual({
       videoId: "",
       title: "",
       analyzedAt: null,
+      debateDate: null,
       duration: 0,
       speakers: [],
       principals: { speakingTime: 0, turns: 0, counts: counts() },

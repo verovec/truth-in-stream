@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/source"
 )
 
@@ -126,6 +127,7 @@ type braveResult struct {
 	Description   string   `json:"description"`
 	Language      string   `json:"language"`
 	Age           string   `json:"age"`
+	PageAge       string   `json:"page_age"`
 	ExtraSnippets []string `json:"extra_snippets"`
 	MetaURL       struct {
 		Hostname string `json:"hostname"`
@@ -154,7 +156,7 @@ func (p *Pack) Retrieve(ctx context.Context, q source.Query) ([]source.Evidence,
 			Source: source.Source{
 				Name: sourceName,
 				URL:  r.URL,
-				Date: r.Age,
+				Date: publishedDate(ctx, r),
 			},
 		})
 	}
@@ -173,6 +175,7 @@ func (p *Pack) search(ctx context.Context, q source.Query) (braveResponse, error
 	values.Set("search_lang", lang)
 	values.Set("count", strconv.Itoa(p.count))
 	values.Set("extra_snippets", "true")
+	source.LimitBraveToDebate(ctx, values)
 	reqURL := p.baseURL + "?" + values.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
@@ -199,6 +202,15 @@ func (p *Pack) search(ctx context.Context, q source.Query) (braveResponse, error
 		return braveResponse{}, fmt.Errorf("decoding web-search response: %w", err)
 	}
 	return resp, nil
+}
+
+// publishedDate is the result's readable age ("3 days ago"). A run with a debate
+// date needs the exact day instead, because an age cannot be compared with it.
+func publishedDate(ctx context.Context, r braveResult) string {
+	if domain.DebateDateFrom(ctx).IsZero() {
+		return r.Age
+	}
+	return r.PageAge
 }
 
 // renderResult joins the title, description, and any extra snippets into one

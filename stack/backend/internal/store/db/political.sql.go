@@ -75,12 +75,14 @@ const searchPoliticalClaims = `-- name: SearchPoliticalClaims :many
 SELECT id, content, literal_verdict, flags, source_name, source_url, quoted_span, outlet, checked_at,
        (embedding <=> $1)::float8 AS distance
 FROM political_claims
+WHERE $2::date IS NULL OR checked_at AT TIME ZONE 'Europe/Paris' < $2::date
 ORDER BY embedding <=> $1
-LIMIT $2
+LIMIT $3
 `
 
 type SearchPoliticalClaimsParams struct {
 	QueryEmbedding pgvector.HalfVector
+	DebateDate     pgtype.Date
 	ResultLimit    int32
 }
 
@@ -100,9 +102,10 @@ type SearchPoliticalClaimsRow struct {
 // Approximate nearest-neighbor retrieval over the curated political claim DB,
 // mirroring SearchClaims: the fast path borrows an instant verdict for a repeated
 // talking point. query_embedding is referenced twice but sqlc collapses it to one
-// parameter, so the HNSW index drives the ORDER BY.
+// parameter, so the HNSW index drives the ORDER BY. The optional debate_date keeps
+// only the checks published before that day; an undated check is then excluded.
 func (q *Queries) SearchPoliticalClaims(ctx context.Context, arg SearchPoliticalClaimsParams) ([]SearchPoliticalClaimsRow, error) {
-	rows, err := q.db.Query(ctx, searchPoliticalClaims, arg.QueryEmbedding, arg.ResultLimit)
+	rows, err := q.db.Query(ctx, searchPoliticalClaims, arg.QueryEmbedding, arg.DebateDate, arg.ResultLimit)
 	if err != nil {
 		return nil, err
 	}

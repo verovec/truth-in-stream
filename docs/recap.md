@@ -7,7 +7,8 @@ the analysed chip of a video whose [pre-analysis](video-preanalysis.md) is compl
 The page has three blocks, in this order:
 
 1. **Cover.** Brand lockup, tricolore rule, the video title, the main speakers, four key figures
-   (duration, statements detected, credible, disputed) and the analysis date.
+   (duration, statements detected, credible, disputed), the analysis date and, when the video was
+   checked in [debate day mode](debate-day-mode.md), the day the verdicts rest on.
 2. **Recap.** One row per main speaker with speaking time, share of the main speakers' time,
    turns, statements detected, credible, disputed, unverifiable, not verified, and a distribution
    bar; a totals row; a legend; and two notes, "how to read these figures" and "limits of this

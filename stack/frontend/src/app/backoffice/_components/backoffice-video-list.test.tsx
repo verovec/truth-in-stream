@@ -25,6 +25,7 @@ function video(over: Partial<AnalysedLibraryVideo> = {}): AnalysedLibraryVideo {
     durationMs: null,
     analysisStatus: "none",
     analyzedAt: null,
+    debateDate: null,
     ...over,
   };
 }
@@ -37,6 +38,7 @@ function detail(over: Partial<VideoAnalysis> = {}): VideoAnalysis {
     analysisRuns: 0,
     analysisProgressMs: 0,
     engine: null,
+    debateDate: null,
     counters: null,
     frames: null,
     speakers: [],
@@ -52,7 +54,7 @@ function renderList(
     <BackofficeVideoList
       videos={videos}
       remove={vi.fn()}
-      onDeleted={vi.fn()}
+      onChanged={vi.fn()}
       startAnalysis={vi.fn(async () => {})}
       onAnalysisStarted={vi.fn()}
       loadAnalysis={vi.fn(async () => detail())}
@@ -87,12 +89,12 @@ describe("BackofficeVideoList", () => {
     expect(screen.getByText(fr.app.library.status.pending)).toBeInTheDocument();
   });
 
-  test("confirms before deleting, then calls remove and onDeleted", async () => {
+  test("confirms before deleting, then calls remove and onChanged", async () => {
     const remove = vi.fn().mockResolvedValue(undefined);
-    const onDeleted = vi.fn();
+    const onChanged = vi.fn();
     renderList([video({ id: "vid-2", title: "Town Hall", kind: "youtube" })], {
       remove,
-      onDeleted,
+      onChanged,
     });
 
     fireEvent.click(screen.getByRole("button", { name: list.delete }));
@@ -101,7 +103,7 @@ describe("BackofficeVideoList", () => {
 
     fireEvent.click(screen.getByRole("button", { name: list.confirmYes }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith("vid-2"));
-    expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   test("cancelling the confirm deletes nothing and restores the delete control", () => {
@@ -115,10 +117,10 @@ describe("BackofficeVideoList", () => {
     ).toBeInTheDocument();
   });
 
-  test("surfaces a failed delete inline without calling onDeleted", async () => {
+  test("surfaces a failed delete inline without calling onChanged", async () => {
     const remove = vi.fn().mockRejectedValue(new ApiError("boom", 500));
-    const onDeleted = vi.fn();
-    renderList([video()], { remove, onDeleted });
+    const onChanged = vi.fn();
+    renderList([video()], { remove, onChanged });
 
     fireEvent.click(screen.getByRole("button", { name: list.delete }));
     fireEvent.click(screen.getByRole("button", { name: list.confirmYes }));
@@ -128,7 +130,7 @@ describe("BackofficeVideoList", () => {
         formatTemplate(list.deleteError, { message: "boom" }),
       ),
     ).toBeInTheDocument();
-    expect(onDeleted).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   test("an un-analysed row stays quiet and offers a direct Analyse action", () => {
@@ -180,6 +182,19 @@ describe("BackofficeVideoList", () => {
     expect(screen.getByText(analysis.badge.analysing)).toBeInTheDocument();
     await waitFor(() => expect(loadAnalysis).toHaveBeenCalled());
     expect(screen.getByText(analysis.badge.analysing)).toBeInTheDocument();
+  });
+
+  test("a completed row says when its analysis was made with another debate date", async () => {
+    const loadAnalysis = vi.fn(async () =>
+      detail({ analysisStatus: "complete", debateDate: null }),
+    );
+    renderList(
+      [video({ analysisStatus: "complete", debateDate: "2022-04-20" })],
+      { loadAnalysis },
+    );
+    expect(
+      await screen.findByText(fr.app.debateDate.outdatedAnalysis),
+    ).toBeInTheDocument();
   });
 
   test("a completed row shows the badge, the date, and the claim counters", async () => {
@@ -342,7 +357,7 @@ describe("BackofficeVideoList", () => {
     const analysing = video({ analysisStatus: "analysing", durationMs: 100000 });
     const props = {
       remove: vi.fn(),
-      onDeleted: vi.fn(),
+      onChanged: vi.fn(),
       startAnalysis: vi.fn(async () => {}),
       onAnalysisStarted: vi.fn(),
       loadAnalysis,
@@ -399,7 +414,7 @@ describe("BackofficeVideoList", () => {
     );
     const props = {
       remove: vi.fn(),
-      onDeleted: vi.fn(),
+      onChanged: vi.fn(),
       startAnalysis: vi.fn(async () => {}),
       onAnalysisStarted: vi.fn(),
       loadAnalysis,

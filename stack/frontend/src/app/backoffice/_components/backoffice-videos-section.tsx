@@ -249,7 +249,7 @@ export function BackofficeVideosSection({
           onRetry={retry}
           videos={videos}
           remove={remove}
-          onDeleted={refresh}
+          onChanged={refresh}
           startAnalysis={startAnalysis}
           onAnalysisStarted={markAnalysing}
           loadAnalysis={loadAnalysis}
@@ -265,7 +265,7 @@ type ManagementListProps = {
   onRetry: () => void;
   videos: AnalysedLibraryVideo[];
   remove: (id: string, signal?: AbortSignal) => Promise<void>;
-  onDeleted: () => void;
+  onChanged: () => void;
   startAnalysis: (id: string, signal?: AbortSignal) => Promise<void>;
   onAnalysisStarted: (id: string) => void;
   loadAnalysis: (
@@ -280,7 +280,7 @@ function ManagementList({
   onRetry,
   videos,
   remove,
-  onDeleted,
+  onChanged,
   startAnalysis,
   onAnalysisStarted,
   loadAnalysis,
@@ -314,7 +314,7 @@ function ManagementList({
     <BackofficeVideoList
       videos={videos}
       remove={remove}
-      onDeleted={onDeleted}
+      onChanged={onChanged}
       startAnalysis={startAnalysis}
       onAnalysisStarted={onAnalysisStarted}
       loadAnalysis={loadAnalysis}

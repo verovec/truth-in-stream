@@ -67,7 +67,7 @@ func TestGetVideoRecapHandlerResponseShape(t *testing.T) {
 	t.Parallel()
 	recap := service.Recap{
 		VideoID: "v1", Title: "Le débat", Duration: 90 * time.Second,
-		AnalyzedAt: time.Date(2026, 11, 19, 20, 0, 0, 0, time.UTC),
+		AnalyzedAt: time.Date(2026, 11, 19, 20, 0, 0, 0, time.UTC), DebateDate: time.Date(2022, 4, 20, 0, 0, 0, 0, time.UTC),
 		Speakers: []service.RecapSpeaker{{
 			Label: "A", Name: "Marine Durand", Role: domain.SpeakerRolePrincipal, NameConfirmed: true,
 			SpeakingTime: 61500 * time.Millisecond, Turns: 2, Share: 1,
@@ -91,7 +91,7 @@ func TestGetVideoRecapHandlerResponseShape(t *testing.T) {
 	counts := map[string]any{"detected": float64(3), "credible": float64(1), "disputed": float64(1), "unverifiable": float64(0), "not_verified": float64(1)}
 	zeroCounts := map[string]any{"detected": float64(0), "credible": float64(0), "disputed": float64(0), "unverifiable": float64(0), "not_verified": float64(0)}
 	want := map[string]any{
-		"video_id": "v1", "title": "Le débat", "analyzed_at": "2026-11-19T20:00:00Z", "duration": float64(90),
+		"video_id": "v1", "title": "Le débat", "analyzed_at": "2026-11-19T20:00:00Z", "debate_date": "2022-04-20", "duration": float64(90),
 		"speakers": []any{map[string]any{
 			"label": "A", "name": "Marine Durand", "role": "principal", "name_confirmed": true,
 			"speaking_time": 61.5, "turns": float64(2), "share": float64(1), "counts": counts,

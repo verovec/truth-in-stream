@@ -211,6 +211,8 @@ type Querier interface {
 	// unfiltered caller pays nothing, while a scoped caller runs under
 	// hnsw.iterative_scan (set by the tuned search path) so the WHERE does not
 	// under-return.
+	// The optional debate_date keeps only what was public before that day (see
+	// evidence_known_before), here and in the two other evidence searches.
 	SearchEvidenceChunks(ctx context.Context, arg SearchEvidenceChunksParams) ([]SearchEvidenceChunksRow, error)
 	// Two-stage binary-quantization search (VER-176), opt-in and off by default.
 	// Stage one gathers coarse_limit candidates by Hamming distance over the
@@ -239,7 +241,8 @@ type Querier interface {
 	// Approximate nearest-neighbor retrieval over the curated political claim DB,
 	// mirroring SearchClaims: the fast path borrows an instant verdict for a repeated
 	// talking point. query_embedding is referenced twice but sqlc collapses it to one
-	// parameter, so the HNSW index drives the ORDER BY.
+	// parameter, so the HNSW index drives the ORDER BY. The optional debate_date keeps
+	// only the checks published before that day; an undated check is then excluded.
 	SearchPoliticalClaims(ctx context.Context, arg SearchPoliticalClaimsParams) ([]SearchPoliticalClaimsRow, error)
 	// Flip a pending document to ready with its extraction metadata. The status
 	// guard makes extraction exactly-once: a non-pending document returns no row
@@ -261,6 +264,9 @@ type Querier interface {
 	// Advance the run's audio position. Progress is database state, so it
 	// survives a refresh and a restart.
 	SetVideoAnalysisProgress(ctx context.Context, arg SetVideoAnalysisProgressParams) error
+	// NULL turns the "debate day" mode off. A stored analysis is left as it is: it
+	// keeps the date it was made with in its engine fingerprint.
+	SetVideoDebateDate(ctx context.Context, arg SetVideoDebateDateParams) (Video, error)
 	// A failed ingest: record the reason and flip the record to failed.
 	SetVideoFailed(ctx context.Context, arg SetVideoFailedParams) (Video, error)
 	// A completed ingest: record the probed title, size, and duration, clear any

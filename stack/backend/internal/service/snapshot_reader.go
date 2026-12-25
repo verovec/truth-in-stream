@@ -48,7 +48,7 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, videoID string) ([]LiveEv
 	if videoID == "" {
 		return nil, false, nil
 	}
-	payload, found, err := r.cache.Get(ctx, videoID)
+	payload, found, err := r.cache.Get(ctx, snapshotCacheID(ctx, videoID))
 	if err != nil {
 		// The error can embed the connection target, so it is summarized to its type
 		// rather than logged verbatim - never leak any part of the cache URL, which

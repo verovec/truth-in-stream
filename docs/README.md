@@ -15,6 +15,7 @@
 | Datastore scale benchmark verdict | [`datastore-scale-benchmark.md`](datastore-scale-benchmark.md) |
 | Vector-first defaults: local models decide the clear cases, the LLM the grey zones | [`vector-first-defaults.md`](vector-first-defaults.md) |
 | Video pre-analysis: durable one-shot fact-check, analysed playback, claim timeline | [`video-preanalysis.md`](video-preanalysis.md) |
+| Debate day mode: check a video only against what was known before its debate | [`debate-day-mode.md`](debate-day-mode.md) |
 | Speaker naming: who the diarized voices are, signals, operator corrections | [`speaker-naming.md`](speaker-naming.md) |
 | Recap: an analysed video as a report, with PDF export | [`recap.md`](recap.md) |
 | PDF fact-check: upload, analysis, the Documents surface | [`pdf-fact-check.md`](pdf-fact-check.md) |

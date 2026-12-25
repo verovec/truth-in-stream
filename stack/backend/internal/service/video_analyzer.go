@@ -79,6 +79,9 @@ type EngineMetadata struct {
 	Political          bool    `json:"political,omitempty"`
 	SecondPassModel    string  `json:"second_pass_model,omitempty"`
 	HybridSearch       bool    `json:"hybrid_search,omitempty"`
+	// DebateDate is the YYYY-MM-DD day the video was judged as of, set per run
+	// from the video; empty when the run used everything known today.
+	DebateDate string `json:"debate_date,omitempty"`
 }
 
 // VideoAnalyzerConfig configures a VideoAnalyzer. Timeout bounds one whole run
@@ -122,7 +125,7 @@ type VideoAnalyzer struct {
 	audio            AudioStreamer
 	analyzer         liveRunner
 	persister        VideoAnalysisPersister
-	engine           json.RawMessage
+	engine           EngineMetadata
 	timeout          time.Duration
 	progressInterval time.Duration
 	// afterComplete is the optional post-analysis step; nil when none is wired.
@@ -177,10 +180,6 @@ func NewVideoAnalyzer(store videoAnalysisJobStore, audio AudioStreamer, analyzer
 	if afterCompleteTimeout < 0 {
 		return nil, fmt.Errorf("video analyzer: after-complete timeout must be positive, got %s", cfg.AfterCompleteTimeout)
 	}
-	engine, err := json.Marshal(cfg.Engine)
-	if err != nil {
-		return nil, fmt.Errorf("video analyzer: marshaling engine metadata: %w", err)
-	}
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -189,7 +188,7 @@ func NewVideoAnalyzer(store videoAnalysisJobStore, audio AudioStreamer, analyzer
 		audio:                audio,
 		analyzer:             analyzer,
 		persister:            persister,
-		engine:               engine,
+		engine:               cfg.Engine,
 		timeout:              cfg.Timeout,
 		progressInterval:     progressInterval,
 		afterComplete:        cfg.AfterComplete,
@@ -232,6 +231,7 @@ func (a *VideoAnalyzer) run(video domain.Video) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
 	defer cancel()
+	ctx = domain.WithDebateDate(ctx, video.DebateDate)
 
 	stream, err := a.audio.Stream(ctx, video)
 	if err != nil {
@@ -286,7 +286,7 @@ func (a *VideoAnalyzer) run(video domain.Video) {
 			a.failRun(video.ID, fmt.Errorf("extracting audio: %w", streamErr))
 			return
 		}
-		a.complete(video.ID, captured)
+		a.complete(video, captured)
 	}
 }
 
@@ -300,17 +300,34 @@ func (a *VideoAnalyzer) run(video domain.Video) {
 // flipped its row to failed) still overwrites failed with complete, because
 // the work genuinely finished and the stored result is real. The lock guards
 // concurrent starts, not this terminal write.
-func (a *VideoAnalyzer) complete(id string, events []LiveEvent) {
+func (a *VideoAnalyzer) complete(video domain.Video, events []LiveEvent) {
 	ctx, cancel := context.WithTimeout(context.Background(), failRecordTimeout)
 	defer cancel()
-	if _, err := a.persister.Persist(ctx, id, events, a.engine); err != nil {
-		a.failRun(id, fmt.Errorf("persisting analysis: %w", err))
+	engine, err := a.engineMetadata(video)
+	if err != nil {
+		a.failRun(video.ID, err)
 		return
 	}
-	a.logger.Info("video pre-analysis complete", slog.String("video_id", id), slog.Int("events", len(events)))
-	if a.afterComplete != nil {
-		a.spawn(func() { a.runAfterComplete(id) })
+	if _, err := a.persister.Persist(ctx, video.ID, events, engine); err != nil {
+		a.failRun(video.ID, fmt.Errorf("persisting analysis: %w", err))
+		return
 	}
+	a.logger.Info("video pre-analysis complete", slog.String("video_id", video.ID), slog.Int("events", len(events)))
+	if a.afterComplete != nil {
+		a.spawn(func() { a.runAfterComplete(video.ID) })
+	}
+}
+
+// engineMetadata is the configured engine metadata as JSON, stamped with the
+// debate date this video was judged as of.
+func (a *VideoAnalyzer) engineMetadata(video domain.Video) (json.RawMessage, error) {
+	engine := a.engine
+	engine.DebateDate = domain.FormatDebateDate(video.DebateDate)
+	metadata, err := json.Marshal(engine)
+	if err != nil {
+		return nil, fmt.Errorf("marshaling engine metadata: %w", err)
+	}
+	return metadata, nil
 }
 
 // runAfterComplete runs the post-analysis step on a fresh bounded context. The

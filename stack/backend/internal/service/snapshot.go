@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/store"
 )
 
@@ -97,6 +98,17 @@ func NewSnapshotPersister(cache store.AnalysisCache, ttl time.Duration, logger *
 	return &SnapshotPersister{cache: cache, ttl: ttl, logger: logger}, nil
 }
 
+// snapshotCacheID identifies a video's cached analysis. An analysis made as of a
+// debate date gets its own entry, so changing the date never replays verdicts
+// that rest on other evidence.
+func snapshotCacheID(ctx context.Context, videoID string) string {
+	debateDate := domain.DebateDateFrom(ctx)
+	if debateDate.IsZero() {
+		return videoID
+	}
+	return videoID + "@" + domain.FormatDebateDate(debateDate)
+}
+
 // Persist serializes the completed analysis and writes it to the cache under the
 // video's id with the configured TTL. It is called only on a genuine completion
 // (the handler's job to decide), never on an early disconnect. An empty event
@@ -115,7 +127,7 @@ func (p *SnapshotPersister) Persist(ctx context.Context, videoID string, events 
 	if err != nil {
 		return err
 	}
-	if err := p.cache.Put(ctx, videoID, payload, p.ttl); err != nil {
+	if err := p.cache.Put(ctx, snapshotCacheID(ctx, videoID), payload, p.ttl); err != nil {
 		return fmt.Errorf("persisting analysis snapshot for %q: %w", videoID, err)
 	}
 	return nil

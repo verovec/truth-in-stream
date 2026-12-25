@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 )
@@ -156,13 +157,28 @@ func NewStoredAnalysisReader(videos videoRecordSource, analyses domain.VideoAnal
 	return &StoredAnalysisReader{videos: videos, analyses: analyses, logger: logger}, nil
 }
 
+// StoredAnalysis is a decoded stored analysis. DebateDate is the day it
+// was judged as of, zero when the debate day mode was off.
+type StoredAnalysis struct {
+	Events     []LiveEvent
+	DebateDate time.Time
+}
+
+// storedAnalysisSource reads a stored analysis, satisfied by
+// *StoredAnalysisReader. A backend fault is returned as such, never as a missing
+// analysis.
+type storedAnalysisSource interface {
+	StoredAnalysis(ctx context.Context, videoID string) (StoredAnalysis, error)
+}
+
 // Snapshot looks up the durably stored analysis for videoID and returns its
 // ordered events on a valid hit. It reads the stored row directly, not the
 // video's lifecycle status, so during a re-analysis (and after a failed one)
 // the previous completed result keeps replaying until it is overwritten. A
 // missing row, an unsupported snapshot version, a corrupt or empty payload,
 // and a backend error all report found=false with a nil error, so the caller
-// falls through to the next source in every degraded case.
+// falls through to the next source in every degraded case. So does an analysis
+// judged as of another debate date than the one in ctx.
 func (r *StoredAnalysisReader) Snapshot(ctx context.Context, videoID string) ([]LiveEvent, bool, error) {
 	if videoID == "" {
 		return nil, false, nil
@@ -176,29 +192,29 @@ func (r *StoredAnalysisReader) Snapshot(ctx context.Context, videoID string) ([]
 			slog.String("video_id", videoID), slog.Any("err", err))
 		return nil, false, nil
 	}
-	events, ok := r.decode(ctx, videoID, analysis)
-	if !ok {
+	stored, ok := r.decode(ctx, videoID, analysis)
+	if !ok || !stored.DebateDate.Equal(domain.DebateDateFrom(ctx)) {
 		return nil, false, nil
 	}
-	return events, true, nil
+	return stored.Events, true, nil
 }
 
-// StoredEvents returns the events of the video's stored analysis for a caller
-// that has no fallback and must tell "nothing to read" from "could not read".
-// Unlike Snapshot it surfaces a backend failure as an error. A missing row, an
-// unsupported snapshot version and a corrupt or empty payload are all
+// StoredAnalysis returns the video's stored analysis whatever its debate date, for
+// a caller that has no fallback and must tell "nothing to read" from "could not
+// read". Unlike Snapshot it surfaces a backend failure as an error. A missing
+// row, an unsupported snapshot version and a corrupt or empty payload are all
 // domain.ErrVideoAnalysisNotFound: no usable analysis is stored, and
 // re-analysing is the recovery in every case.
-func (r *StoredAnalysisReader) StoredEvents(ctx context.Context, videoID string) ([]LiveEvent, error) {
+func (r *StoredAnalysisReader) StoredAnalysis(ctx context.Context, videoID string) (StoredAnalysis, error) {
 	analysis, err := r.analyses.GetVideoAnalysis(ctx, videoID)
 	if err != nil {
-		return nil, fmt.Errorf("service: stored events of %q: %w", videoID, err)
+		return StoredAnalysis{}, fmt.Errorf("service: stored analysis of %q: %w", videoID, err)
 	}
-	events, ok := r.decode(ctx, videoID, analysis)
+	stored, ok := r.decode(ctx, videoID, analysis)
 	if !ok {
-		return nil, domain.ErrVideoAnalysisNotFound
+		return StoredAnalysis{}, domain.ErrVideoAnalysisNotFound
 	}
-	return events, nil
+	return stored, nil
 }
 
 // Get returns the video's analysis lifecycle plus, when the latest run
@@ -224,33 +240,47 @@ func (r *StoredAnalysisReader) Get(ctx context.Context, videoID string) (VideoAn
 		return view, nil
 	}
 	view.Analysis = &analysis
-	if events, ok := r.decode(ctx, videoID, analysis); ok {
-		view.Events = events
+	if stored, ok := r.decode(ctx, videoID, analysis); ok {
+		view.Events = stored.Events
 	}
 	return view, nil
 }
 
 // decode validates the stored payload's snapshot version and unmarshals its
 // events. Any unreadable outcome - a version this build does not write, a
-// corrupt payload, or an empty event list (which the persister never writes) -
+// corrupt payload or engine, or an empty event list (never persisted) -
 // is reported false and logged, never returned as an error: the callers'
 // contract is to degrade, not fail.
-func (r *StoredAnalysisReader) decode(ctx context.Context, videoID string, a domain.VideoAnalysis) ([]LiveEvent, bool) {
+func (r *StoredAnalysisReader) decode(ctx context.Context, videoID string, a domain.VideoAnalysis) (StoredAnalysis, bool) {
 	if a.SnapshotVersion != SnapshotVersion {
 		r.logger.WarnContext(ctx, "stored analysis snapshot version is unsupported",
 			slog.String("video_id", videoID), slog.Int("version", a.SnapshotVersion), slog.Int("supported", SnapshotVersion))
-		return nil, false
+		return StoredAnalysis{}, false
 	}
 	var events []LiveEvent
 	if err := json.Unmarshal(a.Events, &events); err != nil {
 		r.logger.WarnContext(ctx, "stored analysis events are unreadable",
 			slog.String("video_id", videoID), slog.Any("err", err))
-		return nil, false
+		return StoredAnalysis{}, false
 	}
 	if len(events) == 0 {
 		r.logger.WarnContext(ctx, "stored analysis has no events",
 			slog.String("video_id", videoID))
-		return nil, false
+		return StoredAnalysis{}, false
 	}
-	return events, true
+	debateDate, err := storedDebateDate(a.Engine)
+	if err != nil {
+		r.logger.WarnContext(ctx, "stored analysis engine metadata is unreadable",
+			slog.String("video_id", videoID), slog.Any("err", err))
+		return StoredAnalysis{}, false
+	}
+	return StoredAnalysis{Events: events, DebateDate: debateDate}, true
+}
+
+func storedDebateDate(engineMetadata []byte) (time.Time, error) {
+	var engine EngineMetadata
+	if err := json.Unmarshal(engineMetadata, &engine); err != nil {
+		return time.Time{}, err
+	}
+	return domain.ParseDebateDate(engine.DebateDate)
 }

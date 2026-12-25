@@ -621,6 +621,14 @@ export const fr = {
       kind: { sample: "Exemple", upload: "Import", youtube: "YouTube" },
       analysedBadge: "Analysée",
     },
+    debateDate: {
+      label: "Jour du débat",
+      save: "Enregistrer",
+      saveError: "La date n'a pas pu être enregistrée.",
+      note: "Vérifié uniquement avec ce qui était public avant le {day}.",
+      outdatedAnalysis:
+        "L'analyse enregistrée a été faite avec un autre réglage de date : relancez-la pour l'appliquer.",
+    },
     analysis: {
       analyse: "Pré-analyser",
       retry: "Relancer l'analyse",
@@ -669,7 +677,7 @@ export const fr = {
       claims: "Affirmations (.csv)",
       claimsPending: "Préparation des affirmations…",
       missingSnapshot:
-        "Aucune analyse en cache pour cette vidéo. Relancez l'analyse pour regénérer l'export.",
+        "Aucune analyse pour cette vidéo, ou la date de son débat a changé depuis. Relancez l'analyse pour pouvoir l'exporter.",
       failed: "L'export a échoué. Veuillez réessayer.",
     },
     debug: {

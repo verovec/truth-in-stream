@@ -242,14 +242,16 @@ FROM evidence_chunks, websearch_to_tsquery('french', immutable_unaccent($2::text
 WHERE search_vector @@ q
   AND embedding IS NOT NULL
   AND ($3::text[] IS NULL OR source = ANY($3::text[]))
+  AND evidence_known_before($4::date, chunk_index, published_at, metadata)
 ORDER BY ts_rank_cd(search_vector, q) DESC, source, external_id, chunk_index
-LIMIT $4
+LIMIT $5
 `
 
 type LexicalSearchEvidenceChunksParams struct {
 	QueryEmbedding *pgvector.HalfVector
 	QueryText      string
 	Sources        []string
+	DebateDate     pgtype.Date
 	ResultLimit    int32
 }
 
@@ -279,6 +281,7 @@ func (q *Queries) LexicalSearchEvidenceChunks(ctx context.Context, arg LexicalSe
 		arg.QueryEmbedding,
 		arg.QueryText,
 		arg.Sources,
+		arg.DebateDate,
 		arg.ResultLimit,
 	)
 	if err != nil {
@@ -316,13 +319,15 @@ SELECT source, external_id, chunk_index, title, url, content, kind, metadata, pu
 FROM evidence_chunks
 WHERE embedding IS NOT NULL
   AND ($2::text[] IS NULL OR source = ANY($2::text[]))
+  AND evidence_known_before($3::date, chunk_index, published_at, metadata)
 ORDER BY embedding <=> $1
-LIMIT $3
+LIMIT $4
 `
 
 type SearchEvidenceChunksParams struct {
 	QueryEmbedding *pgvector.HalfVector
 	Sources        []string
+	DebateDate     pgtype.Date
 	ResultLimit    int32
 }
 
@@ -349,8 +354,15 @@ type SearchEvidenceChunksRow struct {
 // unfiltered caller pays nothing, while a scoped caller runs under
 // hnsw.iterative_scan (set by the tuned search path) so the WHERE does not
 // under-return.
+// The optional debate_date keeps only what was public before that day (see
+// evidence_known_before), here and in the two other evidence searches.
 func (q *Queries) SearchEvidenceChunks(ctx context.Context, arg SearchEvidenceChunksParams) ([]SearchEvidenceChunksRow, error) {
-	rows, err := q.db.Query(ctx, searchEvidenceChunks, arg.QueryEmbedding, arg.Sources, arg.ResultLimit)
+	rows, err := q.db.Query(ctx, searchEvidenceChunks,
+		arg.QueryEmbedding,
+		arg.Sources,
+		arg.DebateDate,
+		arg.ResultLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -387,14 +399,15 @@ WITH candidates AS MATERIALIZED (
     FROM evidence_chunks
     WHERE evidence_chunks.embedding IS NOT NULL
       AND ($2::text[] IS NULL OR evidence_chunks.source = ANY($2::text[]))
+      AND evidence_known_before($3::date, evidence_chunks.chunk_index, evidence_chunks.published_at, evidence_chunks.metadata)
     ORDER BY binary_quantize(evidence_chunks.embedding)::bit(1024) <~> binary_quantize($1::halfvec(1024))
-    LIMIT $3
+    LIMIT $4
 ),
 reranked AS (
     SELECT source, external_id, chunk_index, distance
     FROM candidates
     ORDER BY distance
-    LIMIT $4
+    LIMIT $5
 )
 SELECT e.source, e.external_id, e.chunk_index, e.title, e.url, e.content, e.kind, e.metadata, e.published_at,
        r.distance
@@ -406,6 +419,7 @@ ORDER BY r.distance
 type SearchEvidenceChunksBinaryQuantizedParams struct {
 	QueryEmbedding *pgvector.HalfVector
 	Sources        []string
+	DebateDate     pgtype.Date
 	CoarseLimit    int32
 	ResultLimit    int32
 }
@@ -450,6 +464,7 @@ func (q *Queries) SearchEvidenceChunksBinaryQuantized(ctx context.Context, arg S
 	rows, err := q.db.Query(ctx, searchEvidenceChunksBinaryQuantized,
 		arg.QueryEmbedding,
 		arg.Sources,
+		arg.DebateDate,
 		arg.CoarseLimit,
 		arg.ResultLimit,
 	)

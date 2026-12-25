@@ -53,11 +53,13 @@ export type RecapGroup = {
 };
 
 // Recap is the whole report. principals sums the voices that get a sheet,
-// others the rest; together they are the whole analysis.
+// others the rest; together they are the whole analysis. debateDate is the day
+// the analysis was judged as of, null when the "debate day" mode was off.
 export type Recap = {
   videoId: string;
   title: string;
   analyzedAt: string | null;
+  debateDate: string | null;
   duration: number;
   speakers: RecapSpeaker[];
   principals: RecapGroup;
@@ -208,6 +210,7 @@ export function parseRecap(value: unknown): Recap {
     videoId: str(wire.video_id),
     title: str(wire.title),
     analyzedAt: parseDate(wire.analyzed_at),
+    debateDate: parseDate(wire.debate_date),
     duration: num(wire.duration),
     speakers: parseSpeakers(wire.speakers),
     principals: parseGroup(wire.principals),

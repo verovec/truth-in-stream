@@ -1313,3 +1313,96 @@ func readFrame(ctx context.Context, t *testing.T, conn *websocket.Conn) wireFram
 	}
 	return frame
 }
+
+// debateDateLive and debateDatePersister record the debate date their run saw.
+type debateDateLive struct {
+	recordingLive
+	debateDate chan time.Time
+}
+
+func (l *debateDateLive) Run(ctx context.Context, audio <-chan []byte) (<-chan service.LiveEvent, error) {
+	l.debateDate <- domain.DebateDateFrom(ctx)
+	return l.recordingLive.Run(ctx, audio)
+}
+
+type debateDatePersister struct{ debateDate chan time.Time }
+
+func (p *debateDatePersister) Persist(ctx context.Context, _ string, _ []service.LiveEvent) error {
+	p.debateDate <- domain.DebateDateFrom(ctx)
+	return nil
+}
+
+func TestLiveRouteRunsAndCachesTheSessionAsOfTheDebate(t *testing.T) {
+	t.Parallel()
+	debateDate := time.Date(2022, 4, 20, 0, 0, 0, 0, time.UTC)
+	videos := &fakeVideoService{playable: service.PlayableVideo{Video: domain.Video{ID: "vid1", DebateDate: debateDate}}}
+	live := &debateDateLive{
+		recordingLive: recordingLive{events: []service.LiveEvent{{Kind: service.LiveEventSubtitle, ID: "0"}}},
+		debateDate:    make(chan time.Time, 1),
+	}
+	persister := &debateDatePersister{debateDate: make(chan time.Time, 1)}
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	srv := httptest.NewServer(NewMux(service.NewHealthChecker(fakePinger{}), videos, &fakeVideoAnalysisService{}, &fakeVideoAnalysisStarter{}, &fakeVideoSpeakerService{}, &fakeVideoRecapService{}, &fakeDocumentService{}, &fakeDocumentAnalyzer{}, &fakeYouTubeService{}, &fakeTVChannelService{}, &fakeTVRecordingService{}, testTVHub(), live, persister, nil, nil, false, nil, "", globalTestAuth, logger))
+	t.Cleanup(srv.Close)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	conn, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/api/videos/vid1/live", adminDialOptions())
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
+	}
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	if err := conn.Write(ctx, websocket.MessageBinary, []byte{0x01}); err != nil {
+		t.Fatalf("write audio: %v", err)
+	}
+	_ = readFrame(ctx, t, conn)
+	if err := conn.Close(websocket.StatusNormalClosure, ""); err != nil {
+		t.Fatalf("clean close: %v", err)
+	}
+
+	for step, seen := range map[string]chan time.Time{"analysis": live.debateDate, "cached snapshot": persister.debateDate} {
+		select {
+		case got := <-seen:
+			if !got.Equal(debateDate) {
+				t.Errorf("%s ran as of %v, want %v", step, got, debateDate)
+			}
+		case <-ctx.Done():
+			t.Fatalf("%s never ran", step)
+		}
+	}
+}
+
+// TestLiveRouteRunsAndCachesTheSessionAsOfTheDebate covers the video that has a date.
+func TestWithVideoDebateDateWithoutADate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		svc        *fakeVideoService
+		wantCode   int
+		wantCalled bool
+	}{
+		{name: "video without one", svc: &fakeVideoService{}, wantCode: http.StatusOK, wantCalled: true},
+		{name: "unknown video", svc: &fakeVideoService{getErr: domain.ErrVideoNotFound}, wantCode: http.StatusOK, wantCalled: true},
+		{name: "unreadable video", svc: &fakeVideoService{getErr: errors.New("boom")}, wantCode: http.StatusInternalServerError},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			called := false
+			next := func(_ http.ResponseWriter, r *http.Request) {
+				called = true
+				if got := domain.DebateDateFrom(r.Context()); !got.IsZero() {
+					t.Errorf("debate date = %v, want none", got)
+				}
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/videos/v1/live", nil)
+			withVideoDebateDate(tc.svc, next)(rec, req)
+			if rec.Code != tc.wantCode || called != tc.wantCalled {
+				t.Errorf("status = %d and next called = %t, want %d and %t", rec.Code, called, tc.wantCode, tc.wantCalled)
+			}
+		})
+	}
+}

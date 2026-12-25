@@ -32,7 +32,7 @@ WHERE video_id = $1;
 UPDATE videos
 SET analysis_status = 'analysing', analysis_progress_ms = 0, analysis_error = '', updated_at = now()
 WHERE id = $1 AND status = 'ready' AND analysis_status <> 'analysing'
-RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms;
+RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms, debate_date;
 
 -- name: SetVideoAnalysisProgress :exec
 -- Advance the run's audio position. Progress is database state, so it
@@ -48,7 +48,7 @@ WHERE id = $1;
 UPDATE videos
 SET analysis_status = 'complete', analysis_error = '', analyzed_at = now(), analysis_runs = analysis_runs + 1, updated_at = now()
 WHERE id = $1
-RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms;
+RETURNING id, title, object_key, content_type, size_bytes, status, kind, created_at, updated_at, source_url, source_id, duration_ms, error, channel_id, recorded_at, analysis_status, analysis_error, analyzed_at, analysis_runs, analysis_progress_ms, debate_date;
 
 -- name: FailVideoAnalysis :exec
 -- Terminal failure: record the reason and flip the run to failed so the

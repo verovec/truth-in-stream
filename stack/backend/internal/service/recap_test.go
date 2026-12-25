@@ -312,8 +312,8 @@ type fakeStoredEvents struct {
 	err    error
 }
 
-func (f fakeStoredEvents) StoredEvents(context.Context, string) ([]LiveEvent, error) {
-	return f.events, f.err
+func (f fakeStoredEvents) StoredAnalysis(context.Context, string) (StoredAnalysis, error) {
+	return StoredAnalysis{Events: f.events, DebateDate: debateDay}, f.err
 }
 
 func TestBuildRecapSpeakingTimeExcludesGapsAndUnattributedSpeech(t *testing.T) {
@@ -437,6 +437,9 @@ func TestRecapReaderGet(t *testing.T) {
 			}
 			if recap.Title != "Le débat" || recapSpeaker(t, recap, "A").Name != "Marine Durand" {
 				t.Errorf("recap = %+v", recap)
+			}
+			if !recap.DebateDate.Equal(debateDay) {
+				t.Errorf("DebateDate = %v, want the date the analysis was judged as of", recap.DebateDate)
 			}
 		})
 	}

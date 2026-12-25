@@ -15,6 +15,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
+	"github.com/verovec/truth-in-stream/backend/internal/httpx"
 	"github.com/verovec/truth-in-stream/backend/internal/middleware"
 	"github.com/verovec/truth-in-stream/backend/internal/service"
 )
@@ -248,6 +250,20 @@ type speakerTallyFrame struct {
 	MisleadingFraming int    `json:"misleading_framing,omitempty"`
 }
 
+// withVideoDebateDate runs next with the video's debate date in the request context,
+// so a live session finds and judges evidence as of that day. A failed read is
+// refused rather than judged with today's knowledge; an unknown video has no date.
+func withVideoDebateDate(videos VideoService, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		playable, err := videos.Get(r.Context(), r.PathValue("id"))
+		if err != nil && !errors.Is(err, domain.ErrVideoNotFound) {
+			httpx.Error(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		next(w, r.WithContext(domain.WithDebateDate(r.Context(), playable.Video.DebateDate)))
+	}
+}
+
 // liveHandler upgrades the request to a WebSocket and bridges it to the live
 // analyzer: a reader pumps inbound audio frames to the analyzer while the main
 // goroutine writes the analyzer's events back. allowedOrigins are the browser
@@ -336,7 +352,7 @@ func liveHandler(analyzer LiveAnalyzer, recorder AnalysisRecorder, replayer Anal
 		// below also covers the write-failure path where the loop exits first.
 		<-reader.done
 		if reader.cleanClose && drained && !requestAborted {
-			persistSnapshot(recorder, videoID, captured, logger)
+			persistSnapshot(ctx, recorder, videoID, captured, logger)
 		}
 	}
 }
@@ -357,15 +373,15 @@ func newAudioReader() *audioReader {
 
 // persistSnapshot writes the completed analysis to the cache after the live
 // session has ended. It is best-effort and never affects the user, who has
-// already disconnected: it runs on a fresh background context so the write is not
-// aborted by the very disconnect that completed the stream, under its own timeout
-// so a slow cache cannot pin the goroutine, and any error is logged rather than
-// surfaced. A nil recorder makes capture a no-op.
-func persistSnapshot(recorder AnalysisRecorder, videoID string, events []service.LiveEvent, logger *slog.Logger) {
+// already disconnected: it runs detached from the session's cancellation so the
+// write is not aborted by the very disconnect that completed the stream, under
+// its own timeout so a slow cache cannot pin the goroutine, and any error is
+// logged rather than surfaced. A nil recorder makes capture a no-op.
+func persistSnapshot(sessionCtx context.Context, recorder AnalysisRecorder, videoID string, events []service.LiveEvent, logger *slog.Logger) {
 	if recorder == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), snapshotPersistTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(sessionCtx), snapshotPersistTimeout)
 	defer cancel()
 	if err := recorder.Persist(ctx, videoID, events); err != nil {
 		logger.ErrorContext(ctx, "persisting analysis snapshot failed", slog.String("video_id", videoID), slog.Any("err", err))

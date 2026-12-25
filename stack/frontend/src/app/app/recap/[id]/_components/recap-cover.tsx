@@ -1,5 +1,6 @@
 "use client";
 
+import { DebateDateNote } from "@/components/debate-date-note";
 import { useAppI18n } from "@/components/i18n/app-i18n";
 import { Logo } from "@/components/marketing/logo";
 import { TricoloreRule } from "@/components/marketing/tricolore-rule";
@@ -102,6 +103,7 @@ export function RecapCover({
           })}
         </p>
       ) : null}
+      <DebateDateNote debateDate={recap.debateDate} />
     </section>
   );
 }

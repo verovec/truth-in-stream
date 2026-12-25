@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -193,6 +194,16 @@ func (s *VideoService) Get(ctx context.Context, id string) (PlayableVideo, error
 		return PlayableVideo{}, fmt.Errorf("video: get %s: %w", id, err)
 	}
 	return PlayableVideo{Video: video, Playback: presigned}, nil
+}
+
+// SetDebateDate records the day the video's debate took place, which turns on
+// the "debate day" mode for its next analysis. The zero date turns it off.
+func (s *VideoService) SetDebateDate(ctx context.Context, id string, debateDate time.Time) (domain.Video, error) {
+	video, err := s.store.SetVideoDebateDate(ctx, id, debateDate)
+	if err != nil {
+		return domain.Video{}, fmt.Errorf("video: set debate date of %s: %w", id, err)
+	}
+	return video, nil
 }
 
 // Delete removes a video: its stored media object first, then its record. The

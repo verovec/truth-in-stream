@@ -162,6 +162,23 @@ func (s *Store) SetVideoStatus(ctx context.Context, id string, status domain.Vid
 	return videoFromRow(row), nil
 }
 
+// SetVideoDebateDate records the day the video's debate took place and returns
+// the updated record, or domain.ErrVideoNotFound. The zero date clears it.
+func (s *Store) SetVideoDebateDate(ctx context.Context, id string, debateDate time.Time) (domain.Video, error) {
+	uid, err := uuid.Parse(id)
+	if err != nil {
+		return domain.Video{}, domain.ErrVideoNotFound
+	}
+	row, err := s.queries.SetVideoDebateDate(ctx, db.SetVideoDebateDateParams{ID: uid, DebateDate: dateValue(debateDate)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Video{}, domain.ErrVideoNotFound
+	}
+	if err != nil {
+		return domain.Video{}, fmt.Errorf("postgres: set video debate date %s: %w", id, err)
+	}
+	return videoFromRow(row), nil
+}
+
 // UpsertSampleVideo inserts or updates a curated sample keyed by its object key,
 // so seeding the same sample repeatedly is idempotent and keeps a stable id.
 func (s *Store) UpsertSampleVideo(ctx context.Context, v domain.Video) (domain.Video, error) {
@@ -310,6 +327,7 @@ func videoFromRow(r db.Video) domain.Video {
 		AnalyzedAt:         r.AnalyzedAt.Time,
 		AnalysisRuns:       int(r.AnalysisRuns),
 		AnalysisProgressMS: r.AnalysisProgressMs,
+		DebateDate:         r.DebateDate.Time,
 		CreatedAt:          r.CreatedAt.Time,
 		UpdatedAt:          r.UpdatedAt.Time,
 	}
@@ -325,6 +343,11 @@ func textValue(s string) pgtype.Text {
 // time to SQL NULL so an absent recorded_at is stored as NULL, not the epoch.
 func timestamptzValue(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t, Valid: !t.IsZero()}
+}
+
+// dateValue wraps a Go time as a pgtype.Date, mapping the zero time to SQL NULL.
+func dateValue(t time.Time) pgtype.Date {
+	return pgtype.Date{Time: t, Valid: !t.IsZero()}
 }
 
 // optionalUUID parses a canonical UUID string into a uuid.NullUUID, mapping the

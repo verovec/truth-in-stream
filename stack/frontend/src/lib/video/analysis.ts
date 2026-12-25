@@ -45,7 +45,8 @@ export type AnalysisCounters = {
 // exact wire shape the live WebSocket emits, with absolute video-time
 // timestamps, validated through the shared live-frame parser. Frames keep the
 // diarized speaker labels; speakers maps those labels to people and is empty
-// until the naming step has run.
+// until the naming step has run. debateDate is the day the stored result was
+// judged as of, null when the "debate day" mode was off.
 export type VideoAnalysis = {
   analysisStatus: VideoAnalysisStatus;
   analysisError: string | null;
@@ -53,6 +54,7 @@ export type VideoAnalysis = {
   analysisRuns: number;
   analysisProgressMs: number;
   engine: unknown;
+  debateDate: string | null;
   counters: AnalysisCounters | null;
   frames: LiveFrame[] | null;
   speakers: VideoSpeaker[];
@@ -62,10 +64,12 @@ export type VideoAnalysis = {
 // payload, so tiles can badge analysed videos and the player can gate analysed
 // playback without a per-video call. durationMs is null for videos ingested
 // without a known duration (raw uploads), which makes the backoffice's
-// analysing progress indeterminate.
+// analysing progress indeterminate. debateDate is the day the next analysis is
+// judged as of, null when the "debate day" mode is off.
 export type AnalysedLibraryVideo = LibraryVideo & {
   analysisStatus: VideoAnalysisStatus;
   analyzedAt: string | null;
+  debateDate: string | null;
   durationMs: number | null;
 };
 
@@ -81,6 +85,7 @@ type VideoWire = {
   duration_ms?: number;
   analysis_status?: string;
   analyzed_at?: string;
+  debate_date?: string;
 };
 
 type ListWire = { videos?: VideoWire[] };
@@ -91,7 +96,7 @@ type AnalysisWire = {
   analyzed_at?: string;
   analysis_runs?: number;
   analysis_progress_ms?: number;
-  engine?: unknown;
+  engine?: { debate_date?: string };
   counters?: {
     total?: number;
     credible?: number;
@@ -114,6 +119,7 @@ function normalizeAnalysedVideo(wire: VideoWire): AnalysedLibraryVideo {
     updatedAt: wire.updated_at,
     analysisStatus: normalizeAnalysisStatus(wire.analysis_status),
     analyzedAt: wire.analyzed_at ?? null,
+    debateDate: wire.debate_date ?? null,
     durationMs: wire.duration_ms ?? null,
   };
 }
@@ -160,6 +166,7 @@ export async function getVideoAnalysis(
     analysisRuns: finiteOrZero(wire.analysis_runs),
     analysisProgressMs: finiteOrZero(wire.analysis_progress_ms),
     engine: wire.engine ?? null,
+    debateDate: wire.engine?.debate_date ?? null,
     counters: wire.counters
       ? {
           total: finiteOrZero(wire.counters.total),

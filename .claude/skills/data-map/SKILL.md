@@ -130,6 +130,7 @@ the vector stores.
 | `source_id` | `text` UNIQUE NULL | YouTube 11-char id; re-submitting the same link is a no-op. |
 | `duration_ms` | `bigint` default `0` | Probed length. |
 | `error` | `text` NULL | Why an ingest failed. |
+| `debate_date` | `date` NULL | Day of the debate: claims are checked only against what was public before it (`evidence_known_before`, `docs/debate-day-mode.md`). NULL = mode off. |
 
 - Index `videos_created_at_idx (created_at DESC)` - the library lists newest first.
 

@@ -610,6 +610,14 @@ export const en: Dictionary = {
       kind: { sample: "Sample", upload: "Upload", youtube: "YouTube" },
       analysedBadge: "Analysed",
     },
+    debateDate: {
+      label: "Day of the debate",
+      save: "Save",
+      saveError: "The date could not be saved.",
+      note: "Checked only against what was public before {day}.",
+      outdatedAnalysis:
+        "The stored analysis was made with another date setting: run it again to apply this one.",
+    },
     analysis: {
       analyse: "Pre-analyse",
       retry: "Retry the analysis",
@@ -657,7 +665,7 @@ export const en: Dictionary = {
       claims: "Claims (.csv)",
       claimsPending: "Preparing claims…",
       missingSnapshot:
-        "No cached analysis for this video. Re-run analysis to repopulate the export cache.",
+        "No analysis for this video, or its debate date has changed since. Re-run the analysis to export it.",
       failed: "Export failed. Please try again.",
     },
     debug: {

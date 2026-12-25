@@ -29,8 +29,11 @@ type fakeSnapshots struct {
 	err    error
 }
 
-func (f fakeSnapshots) Snapshot(context.Context, string) ([]LiveEvent, bool, error) {
-	return f.events, f.found, f.err
+func (f fakeSnapshots) StoredAnalysis(context.Context, string) (StoredAnalysis, error) {
+	if !f.found && f.err == nil {
+		return StoredAnalysis{}, domain.ErrVideoAnalysisNotFound
+	}
+	return StoredAnalysis{Events: f.events}, f.err
 }
 
 // fakeSpeakerStore keeps the mapping in memory with the store's contract: a

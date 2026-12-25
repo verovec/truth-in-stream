@@ -118,6 +118,32 @@ func TestExportServesStoredAnalysisOverComposite(t *testing.T) {
 	}
 }
 
+// debateDateReplayer records the debate date an export asks for.
+type debateDateReplayer struct {
+	exportReplayer
+	debateDate time.Time
+}
+
+func (r *debateDateReplayer) Snapshot(ctx context.Context, videoID string) ([]service.LiveEvent, bool, error) {
+	r.debateDate = domain.DebateDateFrom(ctx)
+	return r.exportReplayer.Snapshot(ctx, videoID)
+}
+
+func TestExportReadsTheAnalysisOfTheVideosDebateDate(t *testing.T) {
+	debateDate := time.Date(2022, 4, 20, 0, 0, 0, 0, time.UTC)
+	videos := &fakeVideoService{playable: service.PlayableVideo{Video: domain.Video{ID: "vid-1", DebateDate: debateDate}}}
+	replayer := &debateDateReplayer{exportReplayer: exportReplayer{events: exportSnapshot(), found: true}}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/videos/vid-1/export/claims.csv", nil)
+	bearer(req, testAdminToken)
+	newExportServer(videos, replayer).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK || !replayer.debateDate.Equal(debateDate) {
+		t.Errorf("status = %d, debate date = %v, want 200 and %v", rec.Code, replayer.debateDate, debateDate)
+	}
+}
+
 func TestExportEndpointsRequireAdmin(t *testing.T) {
 	videos := &fakeVideoService{playable: service.PlayableVideo{Video: domain.Video{ID: "vid-1", Title: "My Video"}}}
 	replayer := &exportReplayer{events: exportSnapshot(), found: true}

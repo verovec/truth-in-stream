@@ -24,12 +24,6 @@ type videoSpeakerStore interface {
 	SetOperatorVideoSpeaker(ctx context.Context, videoID, label, name string, role domain.SpeakerRole) (domain.VideoSpeaker, error)
 }
 
-// storedSnapshotSource reads a video's stored analysis events, satisfied by
-// *StoredAnalysisReader.
-type storedSnapshotSource interface {
-	Snapshot(ctx context.Context, videoID string) ([]LiveEvent, bool, error)
-}
-
 // SpeakerNameModel is the generative edge of speaker naming, satisfied by
 // *speakername.Model. Its answers are untrusted: SpeakerNamer validates every
 // one against the transcript.
@@ -50,7 +44,7 @@ type SpeakerUpdate struct {
 // are applied where an analysis is read.
 type SpeakerNamer struct {
 	videos    videoRecordSource
-	snapshots storedSnapshotSource
+	snapshots storedAnalysisSource
 	store     videoSpeakerStore
 	model     SpeakerNameModel
 	logger    *slog.Logger
@@ -59,7 +53,7 @@ type SpeakerNamer struct {
 // NewSpeakerNamer wires a namer. model may be nil (no generative provider
 // configured): the step then still classifies roles and leaves every label
 // unnamed.
-func NewSpeakerNamer(videos videoRecordSource, snapshots storedSnapshotSource, store videoSpeakerStore, model SpeakerNameModel, logger *slog.Logger) (*SpeakerNamer, error) {
+func NewSpeakerNamer(videos videoRecordSource, snapshots storedAnalysisSource, store videoSpeakerStore, model SpeakerNameModel, logger *slog.Logger) (*SpeakerNamer, error) {
 	if videos == nil {
 		return nil, errors.New("service: speaker namer: video store is required")
 	}
@@ -166,15 +160,12 @@ func (n *SpeakerNamer) Update(ctx context.Context, videoID, label string, update
 // turns rebuilds the speaker turns of a video from the finalized transcript
 // events of its stored analysis.
 func (n *SpeakerNamer) turns(ctx context.Context, videoID string) ([]speakername.Turn, error) {
-	events, found, err := n.snapshots.Snapshot(ctx, videoID)
+	stored, err := n.snapshots.StoredAnalysis(ctx, videoID)
 	if err != nil {
 		return nil, fmt.Errorf("service: reading stored analysis of %q: %w", videoID, err)
 	}
-	if !found {
-		return nil, domain.ErrVideoAnalysisNotFound
-	}
-	segments := make([]domain.Segment, 0, len(events))
-	for _, ev := range events {
+	segments := make([]domain.Segment, 0, len(stored.Events))
+	for _, ev := range stored.Events {
 		if ev.Kind == LiveEventSubtitle {
 			segments = append(segments, ev.Segment)
 		}

@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/llm"
@@ -226,7 +227,7 @@ func New(cfg Config, opts ...llm.Option) (*Client, error) {
 // errors when the transport, the forced tool call, or decoding fails - the caller
 // absorbs the error rather than emitting an ungrounded verdict.
 func (c *Client) Verify(ctx context.Context, claim string, passages []Passage) (Result, error) {
-	res, err := llm.Classify[Result](ctx, c.llm, c.verdictRequest(claim, passages, maxTokens))
+	res, err := llm.Classify[Result](ctx, c.llm, c.verdictRequest(ctx, claim, passages, maxTokens))
 	if err != nil {
 		return Result{}, fmt.Errorf("verify: %w", err)
 	}
@@ -245,7 +246,7 @@ func (c *Client) Verify(ctx context.Context, claim string, passages []Passage) (
 // recording its verdict. The caller selects the reasoning model (the larger,
 // costlier tier) at construction; this method names no model.
 func (c *Client) Reverify(ctx context.Context, claim string, passages []Passage) (Result, error) {
-	res, err := llm.Reason[Result](ctx, c.llm, c.verdictRequest(claim, passages, reasoningMaxTokens))
+	res, err := llm.Reason[Result](ctx, c.llm, c.verdictRequest(ctx, claim, passages, reasoningMaxTokens))
 	if err != nil {
 		return Result{}, fmt.Errorf("verify: %w", err)
 	}
@@ -259,10 +260,10 @@ func (c *Client) Reverify(ctx context.Context, claim string, passages []Passage)
 // and only the transport path and token cap differ. maxOut bounds the reply: the
 // fast path passes the compact maxTokens, the reasoning path the larger
 // reasoningMaxTokens so the model's deliberation does not crowd out the tool call.
-func (c *Client) verdictRequest(claim string, passages []Passage, maxOut int64) llm.Request {
+func (c *Client) verdictRequest(ctx context.Context, claim string, passages []Passage, maxOut int64) llm.Request {
 	return llm.Request{
 		System:    c.system,
-		User:      buildPrompt(claim, passages),
+		User:      buildPrompt(domain.DebateDateFrom(ctx), claim, passages),
 		MaxTokens: maxOut,
 		Tool: llm.Tool{
 			Name:        toolName,
@@ -310,16 +311,25 @@ func (c *Client) verdictRequest(claim string, passages []Passage, maxOut int64) 
 	}
 }
 
+// debateDateInstruction holds the model to what was known when the claim was
+// made; its own knowledge is the one source the evidence filters cannot limit.
+const debateDateInstruction = "\n\nThe claim was made on %s. Judge it only with what was publicly known before that day: " +
+	"ignore any later event, figure or correction you know of, and never mention one in the rationale."
+
 // buildPrompt renders the claim and the labeled evidence passages into the user
 // message. Each passage is fenced by its evidence_id so the model can cite it and
 // the citation guard can round-trip the id. With no passages (the knowledge
 // fallback) it says so explicitly, steering the model straight to the prompt's
 // knowledge-basis tiebreaker rather than leaving it to wonder where the evidence
-// went.
-func buildPrompt(claim string, passages []Passage) string {
+// went. A non-zero debateDate adds the instruction to judge the claim as of that
+// day.
+func buildPrompt(debateDate time.Time, claim string, passages []Passage) string {
 	var b strings.Builder
 	b.WriteString("Claim: ")
 	b.WriteString(claim)
+	if !debateDate.IsZero() {
+		fmt.Fprintf(&b, debateDateInstruction, domain.FormatDebateDate(debateDate))
+	}
 	if len(passages) == 0 {
 		b.WriteString("\n\nNo evidence passages were retrieved for this claim. Judge it from your general knowledge, with basis \"knowledge\".")
 		return b.String()

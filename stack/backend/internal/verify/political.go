@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/llm"
 )
 
@@ -129,7 +130,7 @@ type PoliticalResult struct {
 func (c *Client) VerifyPolitical(ctx context.Context, claim string, passages []Passage) (PoliticalResult, error) {
 	res, err := llm.Classify[PoliticalResult](ctx, c.llm, llm.Request{
 		System:    politicalSystemPrompt,
-		User:      buildPrompt(claim, passages),
+		User:      buildPrompt(domain.DebateDateFrom(ctx), claim, passages),
 		MaxTokens: maxTokens,
 		Tool: llm.Tool{
 			Name:        politicalToolName,

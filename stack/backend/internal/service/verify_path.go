@@ -411,7 +411,7 @@ func (vp *VerifyPath) resolveClaimBatch(ctx context.Context, claim AtomicClaim) 
 	// The semantic cache is keyed on the claim's query embedding, so the lookup
 	// happens after retrieval has produced it: a paraphrase of a recently verified
 	// claim embeds near the original and replays its verdict with no verifier call.
-	if cached, ok := vp.cacheGet(ret.embedding, claim.Text); ok {
+	if cached, ok := vp.cacheGet(ctx, ret.embedding, claim.Text); ok {
 		return BatchClaimResult{Claim: claim, Status: ClaimStatusVerified, Source: cached.source, Verdict: cached.verdict}
 	}
 
@@ -419,7 +419,7 @@ func (vp *VerifyPath) resolveClaimBatch(ctx context.Context, claim AtomicClaim) 
 	// borrow because only it carries the manipulation axis).
 	if vp.political() {
 		if verdict, ok := vp.politicalFastMatch(ctx, ret.embedding); ok {
-			vp.cachePut(ret.embedding, claim.Text, SourceCurated, verdict)
+			vp.cachePut(ctx, ret.embedding, claim.Text, SourceCurated, verdict)
 			return BatchClaimResult{Claim: claim, Status: ClaimStatusVerified, Source: SourceCurated, Verdict: verdict}
 		}
 	}
@@ -432,7 +432,7 @@ func (vp *VerifyPath) resolveClaimBatch(ctx context.Context, claim AtomicClaim) 
 		if vp.political() {
 			verdict.Literal = literalFromCredibility(verdict.Verdict)
 		}
-		vp.cachePut(ret.embedding, claim.Text, SourceCurated, verdict)
+		vp.cachePut(ctx, ret.embedding, claim.Text, SourceCurated, verdict)
 		return BatchClaimResult{Claim: claim, Status: ClaimStatusVerified, Source: SourceCurated, Verdict: verdict}
 	}
 
@@ -451,7 +451,7 @@ func (vp *VerifyPath) resolveClaimBatch(ctx context.Context, claim AtomicClaim) 
 	// so a document verdict matches what live would show for the same sentence.
 	// It is a no-op when the feature is off or the verdict does not qualify.
 	upgraded := vp.applyReverifyBatch(ctx, claim, verdict, ret)
-	vp.cachePut(ret.embedding, claim.Text, SourceVerified, upgraded)
+	vp.cachePut(ctx, ret.embedding, claim.Text, SourceVerified, upgraded)
 	return BatchClaimResult{Claim: claim, Status: ClaimStatusVerified, Source: SourceVerified, Verdict: upgraded}
 }
 
@@ -587,7 +587,7 @@ func (vp *VerifyPath) scoreClaim(ctx context.Context, a *LiveAnalyzer, out chan<
 	// embeds near the original and replays its cached verdict with no verifier
 	// call. Consistency reuses this claim's own fresh embedding, not the cached
 	// one, so the stance comparison is against the exact statement just spoken.
-	if cached, ok := vp.cacheGet(ret.embedding, claim.Text); ok {
+	if cached, ok := vp.cacheGet(ctx, ret.embedding, claim.Text); ok {
 		vp.emitVerdict(ctx, out, unitID, claim, seg, cached.source, cached.verdict)
 		vp.recordSpeakerTally(ctx, out, mem, pu.speaker, cached.verdict)
 		vp.recordConsistency(ctx, a, out, mem, pu, claim, ret.embedding)
@@ -604,7 +604,7 @@ func (vp *VerifyPath) scoreClaim(ctx context.Context, a *LiveAnalyzer, out chan<
 	// flag-off path is byte-for-byte unchanged.
 	if vp.political() {
 		if verdict, ok := vp.politicalFastMatch(ctx, ret.embedding); ok {
-			vp.cachePut(ret.embedding, claim.Text, SourceCurated, verdict)
+			vp.cachePut(ctx, ret.embedding, claim.Text, SourceCurated, verdict)
 			vp.emitVerdict(ctx, out, unitID, claim, seg, SourceCurated, verdict)
 			vp.recordSpeakerTally(ctx, out, mem, pu.speaker, verdict)
 			vp.recordConsistency(ctx, a, out, mem, pu, claim, ret.embedding)
@@ -627,7 +627,7 @@ func (vp *VerifyPath) scoreClaim(ctx context.Context, a *LiveAnalyzer, out chan<
 			// zero, keeping its wire shape unchanged.
 			verdict.Literal = literalFromCredibility(verdict.Verdict)
 		}
-		vp.cachePut(ret.embedding, claim.Text, SourceCurated, verdict)
+		vp.cachePut(ctx, ret.embedding, claim.Text, SourceCurated, verdict)
 		vp.emitVerdict(ctx, out, unitID, claim, seg, SourceCurated, verdict)
 		vp.recordSpeakerTally(ctx, out, mem, pu.speaker, verdict)
 		vp.recordConsistency(ctx, a, out, mem, pu, claim, ret.embedding)
@@ -668,7 +668,7 @@ func (vp *VerifyPath) scoreClaim(ctx context.Context, a *LiveAnalyzer, out chan<
 		vp.recordCheck(check)
 		return
 	}
-	vp.cachePut(ret.embedding, claim.Text, SourceVerified, verdict)
+	vp.cachePut(ctx, ret.embedding, claim.Text, SourceVerified, verdict)
 	vp.emitVerdict(ctx, out, unitID, claim, seg, SourceVerified, verdict)
 	vp.recordSpeakerTally(ctx, out, mem, pu.speaker, verdict)
 	vp.recordConsistency(ctx, a, out, mem, pu, claim, ret.embedding)
@@ -1040,16 +1040,18 @@ func (vp *VerifyPath) recordSpeakerReTally(ctx context.Context, out chan<- LiveE
 const defaultCacheMaxEntries = 1024
 
 // cacheEntry is one cached claim verdict: its source tag, the verdict, the
-// retrieval embedding that keys it, and the negation-polarity of the claim it was
-// verified for. A lookup scores a new claim's embedding against the key and a hit
-// can still feed consistency detection without re-embedding; negated vetoes a hit
-// whose polarity disagrees with the query (see negationVeto below).
+// retrieval embedding that keys it, the debate date it was judged as of (zero
+// when none), and the negation-polarity of the claim it was verified for. A lookup
+// scores a new claim's embedding against the key and a hit can still feed
+// consistency detection without re-embedding; negated vetoes a hit whose polarity
+// disagrees with the query (see negationVeto below).
 type cacheEntry struct {
-	source    VerdictSource
-	verdict   *VerifiedVerdict
-	embedding []float32
-	negated   bool
-	expires   time.Time
+	source     VerdictSource
+	verdict    *VerifiedVerdict
+	embedding  []float32
+	debateDate time.Time
+	negated    bool
+	expires    time.Time
 }
 
 // semanticCache collapses a repeated or paraphrased claim onto a recent verdict
@@ -1086,7 +1088,7 @@ func newSemanticCache(ttl time.Duration, threshold float64, maxEntries int) *sem
 // verdict (or vice versa). A nil or empty vec never matches (cosine is 0), so a
 // claim with no reusable embedding falls through to a fresh verify rather than
 // false-sharing.
-func (c *semanticCache) get(vec []float32, negated bool) (cacheEntry, bool) {
+func (c *semanticCache) get(vec []float32, debateDate time.Time, negated bool) (cacheEntry, bool) {
 	if len(vec) == 0 {
 		return cacheEntry{}, false
 	}
@@ -1110,6 +1112,10 @@ func (c *semanticCache) get(vec []float32, negated bool) (cacheEntry, bool) {
 		if e.negated != negated {
 			continue
 		}
+		// Another debate day allows other evidence, so its verdict cannot be reused.
+		if !e.debateDate.Equal(debateDate) {
+			continue
+		}
 		sim := cosineSimilarity(vec, e.embedding)
 		if sim >= bestSim {
 			// >= keeps the last-seen (more recent) entry on an exact tie, and the
@@ -1125,11 +1131,11 @@ func (c *semanticCache) get(vec []float32, negated bool) (cacheEntry, bool) {
 }
 
 // put stores an entry keyed on its embedding with a fresh expiry. An entry whose
-// embedding exactly matches a live one REPLACES it in place rather than appending,
-// so a claim that goes verify -> terminal-gate upgrade (both cached under the same
-// retrieval embedding) holds one slot carrying the upgraded verdict, not two. Once
-// the size bound is reached the oldest entries are evicted. An entry with no
-// embedding is dropped: it could never be matched and, at a non-positive
+// embedding and debate date exactly match a live one REPLACES it in place rather
+// than appending, so a claim that goes verify -> terminal-gate upgrade (both cached
+// under the same retrieval embedding) holds one slot carrying the upgraded verdict,
+// not two. Once the size bound is reached the oldest entries are evicted. An entry
+// with no embedding is dropped: it could never be matched and, at a non-positive
 // threshold, could false-share against another empty-vector claim.
 func (c *semanticCache) put(e cacheEntry) {
 	if len(e.embedding) == 0 {
@@ -1139,7 +1145,7 @@ func (c *semanticCache) put(e cacheEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for i := range c.entries {
-		if slices.Equal(c.entries[i].embedding, e.embedding) {
+		if c.entries[i].debateDate.Equal(e.debateDate) && slices.Equal(c.entries[i].embedding, e.embedding) {
 			c.entries[i] = e
 			return
 		}
@@ -1193,18 +1199,24 @@ func hasNegation(text string) bool {
 // without a guard at every call site. They key on the claim's retrieval
 // embedding, so a lookup happens after retrieval has produced the vector, and
 // carry the claim text so the cache can veto a negation-polarity mismatch.
-func (vp *VerifyPath) cacheGet(vec []float32, claim string) (cacheEntry, bool) {
+func (vp *VerifyPath) cacheGet(ctx context.Context, vec []float32, claim string) (cacheEntry, bool) {
 	if vp.cache == nil {
 		return cacheEntry{}, false
 	}
-	return vp.cache.get(vec, hasNegation(claim))
+	return vp.cache.get(vec, domain.DebateDateFrom(ctx), hasNegation(claim))
 }
 
-func (vp *VerifyPath) cachePut(embedding []float32, claim string, source VerdictSource, verdict *VerifiedVerdict) {
+func (vp *VerifyPath) cachePut(ctx context.Context, embedding []float32, claim string, source VerdictSource, verdict *VerifiedVerdict) {
 	if vp.cache == nil {
 		return
 	}
-	vp.cache.put(cacheEntry{source: source, verdict: verdict, embedding: embedding, negated: hasNegation(claim)})
+	vp.cache.put(cacheEntry{
+		source:     source,
+		verdict:    verdict,
+		embedding:  embedding,
+		debateDate: domain.DebateDateFrom(ctx),
+		negated:    hasNegation(claim),
+	})
 }
 
 // passageDate formats a passage's publication date as the YYYY-MM-DD label the

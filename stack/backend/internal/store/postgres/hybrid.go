@@ -144,7 +144,7 @@ func (s *Store) SearchHybrid(ctx context.Context, text string, query []float32, 
 	vec := pgvector.NewHalfVector(query)
 	var vecRows []db.SearchClaimsRow
 	var lexRows []db.LexicalSearchClaimsRow
-	err = s.searchTuned(ctx, efSearch, false, func(q *db.Queries) error {
+	err = s.searchTuned(ctx, efSearch, noIterativeScan, func(q *db.Queries) error {
 		var e error
 		if vecRows, e = q.SearchClaims(ctx, db.SearchClaimsParams{QueryEmbedding: vec, ResultLimit: int32(poolK)}); e != nil {
 			return e
@@ -204,17 +204,28 @@ func (s *Store) SearchEvidenceHybrid(ctx context.Context, text string, query []f
 	if len(sources) == 0 {
 		sources = nil
 	}
-	scoped := sources != nil
+	debateDate := dateValue(domain.DebateDateFrom(ctx))
 
 	vec := pgvector.NewHalfVector(query)
 	var vecRows []db.SearchEvidenceChunksRow
 	var lexRows []db.LexicalSearchEvidenceChunksRow
-	err = s.searchTuned(ctx, efSearch, scoped, func(q *db.Queries) error {
+	err = s.searchTuned(ctx, efSearch, scanFor(sources, debateDate), func(q *db.Queries) error {
 		var e error
-		if vecRows, e = q.SearchEvidenceChunks(ctx, db.SearchEvidenceChunksParams{QueryEmbedding: &vec, Sources: sources, ResultLimit: int32(poolK)}); e != nil {
+		if vecRows, e = q.SearchEvidenceChunks(ctx, db.SearchEvidenceChunksParams{
+			QueryEmbedding: &vec,
+			Sources:        sources,
+			DebateDate:     debateDate,
+			ResultLimit:    int32(poolK),
+		}); e != nil {
 			return e
 		}
-		lexRows, e = q.LexicalSearchEvidenceChunks(ctx, db.LexicalSearchEvidenceChunksParams{QueryEmbedding: &vec, QueryText: text, Sources: sources, ResultLimit: int32(lexicalK)})
+		lexRows, e = q.LexicalSearchEvidenceChunks(ctx, db.LexicalSearchEvidenceChunksParams{
+			QueryEmbedding: &vec,
+			QueryText:      text,
+			Sources:        sources,
+			DebateDate:     debateDate,
+			ResultLimit:    int32(lexicalK),
+		})
 		return e
 	})
 	if err != nil {
