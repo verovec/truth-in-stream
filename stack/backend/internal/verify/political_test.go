@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -208,6 +209,26 @@ func TestVerifyPolitical(t *testing.T) {
 	}
 }
 
+// TestPoliticalPromptSeparatesSmallGapsFromContradictions pins the line between a
+// detail that is slightly off, a real contradiction, and evidence that is silent.
+func TestPoliticalPromptSeparatesSmallGapsFromContradictions(t *testing.T) {
+	t.Parallel()
+	for _, rule := range []string{
+		"vraie sur le fond ?",
+		"même à un léger écart près",
+		"établit un fait nettement différent",
+		"ne la confirment ni ne la contredisent",
+		"Un cadrage trompeur ne rend pas l'affirmation inaccurate",
+		"30 000 au lieu de 31 200",
+		"20 % au lieu de 14 %",
+		"imprecise (fond exact",
+	} {
+		if !strings.Contains(politicalSystemPrompt, rule) {
+			t.Errorf("prompt lacks the rule %q", rule)
+		}
+	}
+}
+
 // TestVerifyPoliticalForcesStructuredToolCall asserts the request is shaped as a
 // single forced record_assessment call at temperature zero on the configured model.
 func TestVerifyPoliticalForcesStructuredToolCall(t *testing.T) {
@@ -240,6 +261,23 @@ func TestVerifyPoliticalForcesStructuredToolCall(t *testing.T) {
 	choice, ok := captured["tool_choice"].(map[string]any)
 	if !ok || choice["type"] != "tool" || choice["name"] != politicalToolName {
 		t.Errorf("tool_choice = %v, want forced %s", captured["tool_choice"], politicalToolName)
+	}
+	schema, err := json.Marshal(captured["tools"])
+	if err != nil {
+		t.Fatalf("marshal tools: %v", err)
+	}
+	for _, rule := range []string{
+		"accurate if the claim is true in substance, inaccurate if a passage contradicts it or establishes a clearly different fact",
+		"empty if the framing is honest and precise",
+	} {
+		if !strings.Contains(string(schema), rule) {
+			t.Errorf("tool schema lacks the rule %q", rule)
+		}
+	}
+	for _, flag := range politicalFlags {
+		if !strings.Contains(string(schema), `"`+flag+`"`) {
+			t.Errorf("tool schema does not offer the flag %q", flag)
+		}
 	}
 }
 
@@ -551,6 +589,37 @@ func TestValidatePoliticalCitations(t *testing.T) {
 			t.Parallel()
 			got := ValidatePoliticalCitations(tc.in, passages)
 			assertPoliticalResultEqual(t, got, tc.want)
+		})
+	}
+}
+
+func TestImpreciseStaysOnlyOnAConfirmedClaim(t *testing.T) {
+	t.Parallel()
+	passages := []Passage{{ID: "e1", Text: "La Terre tourne autour du Soleil."}}
+	confirmed := []Citation{{EvidenceID: "e1", QuotedSpan: "tourne autour du Soleil"}}
+	invented := []Citation{{EvidenceID: "e1", QuotedSpan: "tourne autour de la Lune"}}
+	tests := []struct {
+		name string
+		in   PoliticalResult
+		want []string
+	}{
+		{"accurate with a source", PoliticalResult{Literal: LiteralAccurate, Basis: BasisEvidence, Citations: confirmed}, []string{FlagImprecise, FlagOutdated}},
+		{"accurate without a source", PoliticalResult{Literal: LiteralAccurate, Basis: BasisKnowledge}, []string{FlagOutdated}},
+		{"accurate with an invented quote", PoliticalResult{Literal: LiteralAccurate, Basis: BasisEvidence, Citations: invented}, []string{FlagOutdated}},
+		{"inaccurate", PoliticalResult{Literal: LiteralInaccurate, Basis: BasisEvidence, Citations: confirmed}, []string{FlagOutdated}},
+		{"unverifiable", PoliticalResult{Literal: LiteralUnverifiable}, []string{FlagOutdated}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			modelFlags := []string{FlagImprecise, FlagOutdated}
+			tc.in.Flags = slices.Clone(modelFlags)
+			if got := ValidatePoliticalCitations(tc.in, passages).Flags; !slices.Equal(got, tc.want) {
+				t.Errorf("flags = %v, want %v", got, tc.want)
+			}
+			if !slices.Equal(tc.in.Flags, modelFlags) {
+				t.Errorf("the input flags became %v", tc.in.Flags)
+			}
 		})
 	}
 }

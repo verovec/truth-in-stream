@@ -562,17 +562,18 @@ export const en: Dictionary = {
         unverifiable: "Unverifiable",
       },
       literal: {
-        accurate: "Accurate",
+        accurate: "True",
         inaccurate: "Inaccurate",
         unverifiable: "Unverifiable",
       },
-      flagsAria: "Manipulation flags",
+      flagsAria: "Flags",
       flags: {
         "missing-context": "Missing context",
         "cherry-picked": "Cherry-picked",
         outdated: "Outdated",
         misattributed: "Misattributed",
         "misleading-causation": "Misleading causation",
+        imprecise: "Imprecise",
       },
       sources: {
         curated: "curated source",

@@ -11,11 +11,11 @@ import type { SegmentMatch } from "@/lib/fact-check/api";
 import type {
   ClaimResultFrame,
   ClaimsFrame,
+  ClaimFlag,
   ClaimSpan,
   ClaimStatus,
   ClaimVerdict,
   LiteralVerdict,
-  ManipulationFlag,
   VerdictBasis,
   VerdictSource,
 } from "./frames";
@@ -40,7 +40,7 @@ export type LiveClaim = {
   sourceUrl?: string;
   verdict?: ClaimVerdict;
   literal?: LiteralVerdict;
-  flags?: ManipulationFlag[];
+  flags?: ClaimFlag[];
   basis?: VerdictBasis;
   confidence?: number;
   rationale?: string;

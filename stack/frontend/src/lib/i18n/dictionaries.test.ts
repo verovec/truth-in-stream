@@ -73,19 +73,20 @@ describe("app dictionary section", () => {
   test("both verdict systems carry labels in both locales", () => {
     expect(fr.app.claims.verdicts.credible).toBe("Fiable");
     expect(en.app.claims.verdicts.credible).toBe("Credible");
-    expect(fr.app.claims.literal.accurate).toBe("Exact");
-    expect(en.app.claims.literal.accurate).toBe("Accurate");
+    expect(fr.app.claims.literal.accurate).toBe("Vrai");
+    expect(en.app.claims.literal.accurate).toBe("True");
     expect(fr.app.legacy.verdicts.corroborates).toBe("Corrobore");
     expect(en.app.legacy.verdicts.corroborates).toBe("Corroborates");
   });
 
-  test("the manipulation-flag vocabulary is exhaustive in both locales", () => {
+  test("the flag vocabulary is exhaustive in both locales", () => {
     const flags = [
       "missing-context",
       "cherry-picked",
       "outdated",
       "misattributed",
       "misleading-causation",
+      "imprecise",
     ] as const;
     for (const flag of flags) {
       expect(fr.app.claims.flags[flag]).toBeTruthy();

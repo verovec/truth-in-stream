@@ -10,7 +10,7 @@ import {
   isTerminalClaimStatus,
   type LiveClaim,
 } from "./claims";
-import type { ClaimVerdict } from "./frames";
+import { type ClaimVerdict, isManipulationFlag } from "./frames";
 import { isScored, type LiveStatement } from "./statements";
 
 // LiveSummary is the at-a-glance tally for one analysis session. Every statement
@@ -30,7 +30,7 @@ export type LiveSummary = {
   unverifiable: number;
   // Verified claims (verify path) that carried at least one manipulation flag,
   // orthogonal to the verdict counts: a claim can be literally accurate yet
-  // cherry-picked, so a flagged claim is tallied here in addition to its verdict.
+  // cherry-picked, so such a claim is tallied here in addition to its verdict.
   // It stays zero on the legacy and credibility-only paths, which never flag.
   misleadingFraming: number;
   // Statements transcribed but never given a verdict: skipped by the
@@ -140,11 +140,11 @@ function tallyClaimUnit(summary: LiveSummary, unitClaims: LiveClaim[]): void {
       continue;
     }
     summary[VERIFY_VERDICT_BUCKET[claim.verdict ?? "unverifiable"]] += 1;
-    // A flagged claim is counted on the orthogonal misleading-framing axis in
-    // addition to its verdict bucket: literally accurate yet cherry-picked still
-    // moves this tally, so the strip can surface dishonest framing apart from
-    // outright falsehood.
-    if ((claim.flags?.length ?? 0) > 0) {
+    // A claim with a manipulation flag is counted on the orthogonal
+    // misleading-framing axis in addition to its verdict bucket: literally
+    // accurate yet cherry-picked still moves this tally, so the strip can surface
+    // dishonest framing apart from outright falsehood.
+    if (claim.flags?.some(isManipulationFlag)) {
       summary.misleadingFraming += 1;
     }
   }

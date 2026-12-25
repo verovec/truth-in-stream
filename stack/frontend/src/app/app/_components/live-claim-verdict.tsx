@@ -73,7 +73,7 @@ function primarySourceOf(matches: readonly SegmentMatch[]): PrimarySource | null
 }
 
 // VerifiedClaim is the verdict view for a resolved claim: the literal verdict
-// badge and any manipulation-flag chips (the political two-axis display), the
+// badge and any flag chips (the political two-axis display), the
 // credibility verdict, the source tag and confidence, the primary source surfaced
 // inline, and the full citations and rationale revealed on tap. It is shared by
 // the inline per-statement claim list and the decoupled fact-check section so the

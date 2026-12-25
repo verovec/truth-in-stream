@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import type { Verdict } from "@/lib/fact-check/api";
-import type { LiteralVerdict, ManipulationFlag } from "@/lib/live/frames";
+import type { ClaimFlag, LiteralVerdict } from "@/lib/live/frames";
 import { FlagChips, LiteralBadge, VerdictBadge } from "./verdict-badge";
 
 describe("VerdictBadge", () => {
@@ -24,7 +24,7 @@ describe("VerdictBadge", () => {
 
 describe("LiteralBadge", () => {
   const cases: [LiteralVerdict, string][] = [
-    ["accurate", "Exact"],
+    ["accurate", "Vrai"],
     ["inaccurate", "Inexact"],
     ["unverifiable", "Invérifiable"],
   ];
@@ -39,12 +39,13 @@ describe("LiteralBadge", () => {
 });
 
 describe("FlagChips", () => {
-  const flags: [ManipulationFlag, string][] = [
+  const flags: [ClaimFlag, string][] = [
     ["missing-context", "Contexte manquant"],
     ["cherry-picked", "Données triées"],
     ["outdated", "Périmé"],
     ["misattributed", "Mal attribué"],
     ["misleading-causation", "Causalité trompeuse"],
+    ["imprecise", "Imprécis"],
   ];
 
   test.each(flags)("renders a French chip for the %s flag", (flag, label) => {

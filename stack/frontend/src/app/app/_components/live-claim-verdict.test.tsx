@@ -45,7 +45,7 @@ const verified = (overrides: Partial<LiveClaim> = {}): LiveClaim => ({
 describe("VerifiedClaim two-axis display", () => {
   test("renders the literal badge for each literal verdict", () => {
     render(<VerifiedClaim claim={verified({ literal: "accurate" })} />);
-    expect(screen.getByText("Exact")).toBeInTheDocument();
+    expect(screen.getByText("Vrai")).toBeInTheDocument();
   });
 
   test("renders flag chips for a flagged claim", () => {
@@ -59,19 +59,20 @@ describe("VerifiedClaim two-axis display", () => {
     );
     expect(screen.getByText("Données triées")).toBeInTheDocument();
     expect(screen.getByText("Périmé")).toBeInTheDocument();
+    expect(screen.getByLabelText("Signalements")).toBeInTheDocument();
   });
 
   test("renders no flag row for a flagless claim", () => {
     render(<VerifiedClaim claim={verified({ literal: "accurate" })} />);
     expect(
-      screen.queryByLabelText("Drapeaux de manipulation"),
+      screen.queryByLabelText("Signalements"),
     ).not.toBeInTheDocument();
   });
 
   test("renders a legacy claim with no literal axis using its credibility verdict", () => {
     render(<VerifiedClaim claim={verified({ verdict: "credible" })} />);
     expect(screen.getByText("Fiable")).toBeInTheDocument();
-    expect(screen.queryByText("Exact")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vrai")).not.toBeInTheDocument();
   });
 
   test("shows a single Invérifiable badge when the literal and credibility axes collapse", () => {
@@ -90,7 +91,7 @@ describe("VerifiedClaim two-axis display", () => {
     render(
       <VerifiedClaim claim={verified({ literal: "accurate", verdict: "disputed" })} />,
     );
-    expect(screen.getByText("Exact")).toBeInTheDocument();
+    expect(screen.getByText("Vrai")).toBeInTheDocument();
     expect(screen.getByText("Contesté")).toBeInTheDocument();
   });
 });

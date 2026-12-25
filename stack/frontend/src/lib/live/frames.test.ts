@@ -631,14 +631,14 @@ describe("parseLiveFrame", () => {
         id: "u0",
         claim_id: "u0-0",
         status: "verified",
-        verdict: "disputed",
-        literal: "inaccurate",
-        flags: ["outdated", "fabricated", "misattributed"],
+        verdict: "credible",
+        literal: "accurate",
+        flags: ["outdated", "fabricated", "imprecise"],
       }),
     );
     expect((frame as { flags: string[] }).flags).toEqual([
       "outdated",
-      "misattributed",
+      "imprecise",
     ]);
   });
 

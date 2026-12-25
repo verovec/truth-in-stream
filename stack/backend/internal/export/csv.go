@@ -43,8 +43,9 @@ const speakerNameColumn = 15
 // trace behind a verdict - the segment timing, speaker and statement, the claim
 // id and status, the skip reason when a claim was not checked, the verdict source
 // and credibility verdict, the political path's literal axis and manipulation
-// flags, the basis, confidence and one-line rationale, and every source citation
-// behind the decision. A detected-but-unchecked claim still produces a row, so
+// flags (imprecise included, though it is not a manipulation), the basis,
+// confidence and one-line rationale, and every source citation behind the
+// decision. A detected-but-unchecked claim still produces a row, so
 // "what is unverifiable and why" is explicit. Multi-value cells are joined with a
 // stable delimiter; encoding/csv handles all quoting and escaping. Non-result
 // events (subtitles, interims, claim announcements, speaker tallies) produce no

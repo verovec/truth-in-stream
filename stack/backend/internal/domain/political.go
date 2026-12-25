@@ -33,7 +33,8 @@ func (v LiteralVerdict) Valid() bool {
 
 // ManipulationFlag is one orthogonal context/manipulation tag on a claim. A
 // claim can carry zero or more, independent of its literal verdict, so
-// "accurate, but cherry-picked timeframe" is expressible.
+// "accurate, but cherry-picked timeframe" is expressible. Curated claims never carry
+// the verifier's sixth flag, imprecise.
 type ManipulationFlag string
 
 const (

@@ -46,14 +46,17 @@ const toolName = "record_claims"
 
 // systemPrompt frames the task narrowly: resolve coreference against the
 // supplied context, drop non-factual fragments, and emit each surviving claim as
-// a standalone declarative sentence. It is deterministic and minimal - this is a
-// decomposer, not a chat.
+// a standalone declarative sentence in the statement's own words, because each new
+// wording changes the search and then the verdict. It is deterministic and minimal -
+// this is a decomposer, not a chat.
 const systemPrompt = "You split one spoken statement into its atomic factual claims. " +
 	"Each claim must be a single self-contained declarative sentence that survives on its own " +
 	"outside the conversation: resolve every pronoun and contextual reference using the speaker " +
 	"and recent context, naming the real subject explicitly. " +
 	"The recent context is background for resolving references only - never extract a claim from it. " +
 	"Emit one claim per distinct verifiable assertion. " +
+	"Keep the statement's own words: when it already is one self-contained claim, copy it word for word; " +
+	"otherwise change only what splitting it or resolving a reference requires. " +
 	"For each claim also record its quote: the shortest contiguous run of the statement's exact words " +
 	"that carries the claim's core - the decisive figure, date, name, or predicate being checked - " +
 	"copied verbatim from the statement, never from the recent context, never paraphrased, never reworded. " +
@@ -78,6 +81,8 @@ const systemPromptFR = "Tu decomposes un seul enonce parle en ses affirmations f
 	"et du contexte recent, en nommant explicitement le veritable sujet. " +
 	"Le contexte recent sert uniquement a resoudre les references - n'en extrais jamais une affirmation. " +
 	"Emets une affirmation pour chaque assertion verifiable. " +
+	"Garde les mots de l'enonce : s'il est deja une seule affirmation autonome, recopie-le mot pour mot ; " +
+	"sinon, ne change que ce qu'impose le decoupage ou la resolution d'une reference. " +
 	"Pour chaque affirmation, enregistre aussi son quote : le plus court passage contigu des mots exacts " +
 	"de l'enonce qui porte le coeur de l'affirmation - le chiffre, la date, le nom ou le fait decisif " +
 	"qui est verifie - copie mot pour mot depuis l'enonce, jamais depuis le contexte recent, jamais " +
@@ -214,7 +219,7 @@ func (c *Client) Decompose(ctx context.Context, in Input) []Claim {
 						"properties": map[string]any{
 							"claim": map[string]any{
 								"type":        "string",
-								"description": "the atomic claim, a standalone declarative sentence with coreference resolved",
+								"description": "the atomic claim, a standalone declarative sentence in the statement's own words, with coreference resolved",
 							},
 							"quote": map[string]any{
 								"type":        "string",

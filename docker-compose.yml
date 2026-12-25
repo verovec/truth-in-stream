@@ -1084,7 +1084,7 @@ services:
       # verify path is active (FACTCHECK_VERIFY_PATH + key), the per-claim verify
       # stage switches to the political pipeline: each claim is classified, routed
       # to its authoritative source (stats / voting / press) and broadened to web
-      # search, then judged on two axes (literal verdict + manipulation flags), and
+      # search, then judged on two axes (literal verdict + flags), and
       # folded into a flag-aware per-speaker score. With it off the verify path runs
       # its credibility-only stage unchanged. Read at startup, so recreate the
       # backend after changing it. FACTCHECK_POLITICAL_ROUTER_MIN_RESULTS (default 1)

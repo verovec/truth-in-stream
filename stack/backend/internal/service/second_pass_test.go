@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -307,6 +308,37 @@ func TestSecondPassStrictEvidenceOnlyGate(t *testing.T) {
 		reasoned := ClaimVerdict{Verdict: VerdictCredible, Basis: BasisKnowledge, Confidence: 0.6}
 		if got := sp.upgradePolitical(orig, reasoned, evidence); got != orig {
 			t.Errorf("upgradePolitical = %+v, want the cited two-axis verdict kept", got)
+		}
+	})
+
+	t.Run("political upgrade to inaccurate drops only the imprecise flag", func(t *testing.T) {
+		t.Parallel()
+		evidence := []source.Evidence{srcEvidence(source.KindStatsINSEE, "insee", "un chiffre officiel")}
+		orig := &VerifiedVerdict{Verdict: VerdictCredible, Confidence: 0.7, Literal: LiteralAccurate, Flags: []string{FlagImprecise, FlagOutdated}}
+		reasoned := ClaimVerdict{
+			Verdict: VerdictDisputed, Basis: BasisEvidence, Confidence: 0.95,
+			Citations: []EvidenceCitation{{EvidenceID: evidence[0].ID.String()}},
+		}
+		got := sp.upgradePolitical(orig, reasoned, evidence)
+		if got.Literal != LiteralInaccurate || !slices.Equal(got.Flags, []string{FlagOutdated}) {
+			t.Errorf("upgradePolitical = %+v, want inaccurate and outdated", got)
+		}
+		if !slices.Equal(orig.Flags, []string{FlagImprecise, FlagOutdated}) {
+			t.Errorf("original flags = %v, want them untouched", orig.Flags)
+		}
+	})
+
+	t.Run("political upgrade that stays accurate keeps every flag", func(t *testing.T) {
+		t.Parallel()
+		evidence := []source.Evidence{srcEvidence(source.KindStatsINSEE, "insee", "un chiffre officiel")}
+		orig := &VerifiedVerdict{Verdict: VerdictCredible, Confidence: 0.4, Literal: LiteralAccurate, Flags: []string{FlagImprecise, FlagOutdated}}
+		reasoned := ClaimVerdict{
+			Verdict: VerdictCredible, Basis: BasisEvidence, Confidence: 0.95,
+			Citations: []EvidenceCitation{{EvidenceID: evidence[0].ID.String()}},
+		}
+		got := sp.upgradePolitical(orig, reasoned, evidence)
+		if got == orig || !slices.Equal(got.Flags, []string{FlagImprecise, FlagOutdated}) {
+			t.Errorf("upgradePolitical = %+v, want an upgraded verdict with both flags", got)
 		}
 	})
 }

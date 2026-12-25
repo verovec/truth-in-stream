@@ -189,10 +189,10 @@ type DocumentClaim struct {
 	Verdict string
 	// Basis is evidence or knowledge; empty on an error or curated claim.
 	Basis string
-	// Literal is the political face-value axis; empty on the credibility-only
-	// path.
+	// Literal is the political verdict on the claim's substance; empty on the
+	// credibility-only path.
 	Literal string
-	// Flags is the political manipulation-flag axis; empty when none apply.
+	// Flags is the political flag axis; empty when none apply.
 	Flags      []string
 	Confidence float64
 	Rationale  string

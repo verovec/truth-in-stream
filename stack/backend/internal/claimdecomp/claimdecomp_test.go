@@ -187,6 +187,13 @@ func TestDecomposeForcesStructuredToolCall(t *testing.T) {
 	if !ok || choice["type"] != "tool" || choice["name"] != toolName {
 		t.Errorf("tool_choice = %v, want forced %s", captured["tool_choice"], toolName)
 	}
+	schema, err := json.Marshal(captured["tools"])
+	if err != nil {
+		t.Fatalf("marshal tools: %v", err)
+	}
+	if !strings.Contains(string(schema), "in the statement's own words") {
+		t.Error("tool schema lacks the own-words instruction")
+	}
 }
 
 func TestDecomposeSendsSpeakerAndContext(t *testing.T) {
@@ -317,6 +324,18 @@ func TestPromptsDemandTightQuotes(t *testing.T) {
 	}
 	if !strings.Contains(systemPromptFR, "Garde le quote serre") {
 		t.Error("French prompt lacks the tight-quote instruction")
+	}
+}
+
+// TestPromptsKeepTheStatementsOwnWords pins the no-rewording contract: a statement
+// reworded differently on each run is searched and judged differently on each run.
+func TestPromptsKeepTheStatementsOwnWords(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(systemPrompt, "copy it word for word; otherwise change only what") {
+		t.Error("English prompt lacks the own-words instruction")
+	}
+	if !strings.Contains(systemPromptFR, "recopie-le mot pour mot ; sinon, ne change que ce") {
+		t.Error("French prompt lacks the own-words instruction")
 	}
 }
 

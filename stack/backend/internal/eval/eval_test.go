@@ -390,7 +390,7 @@ func TestLoadGoldenSet(t *testing.T) {
 	}
 
 	// The set must exercise all three literal labels, every claim type, every
-	// manipulation flag at least once, and carry the adversarial true-but-misleading
+	// flag at least once, and carry the adversarial true-but-misleading
 	// and same-topic-opposite-truth cases, the regression's whole point.
 	literals := map[string]int{}
 	flagSeen := map[string]int{}
@@ -417,7 +417,7 @@ func TestLoadGoldenSet(t *testing.T) {
 			t.Errorf("golden set carries no %q case", label)
 		}
 	}
-	for _, flag := range []string{FlagMissingContext, FlagCherryPicked, FlagOutdated, FlagMisattributed, FlagMisleadingCausation} {
+	for _, flag := range []string{FlagMissingContext, FlagCherryPicked, FlagOutdated, FlagMisattributed, FlagMisleadingCausation, FlagImprecise} {
 		if flagSeen[flag] == 0 {
 			t.Errorf("golden set never exercises the %q flag", flag)
 		}

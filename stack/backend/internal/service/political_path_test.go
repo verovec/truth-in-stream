@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -565,8 +566,7 @@ func TestPoliticalPathKnowledgeBasisVerdictIsDemoted(t *testing.T) {
 	// Evidence was routed but the two-axis verifier grounded its judgment in none
 	// of it (basis knowledge, no surviving citation): both axes demote to
 	// unverifiable - accurate and inaccurate are reserved for verdicts a real
-	// source backs - while the rationale and the orthogonal manipulation flags are
-	// kept.
+	// source backs - while the rationale and the orthogonal flags are kept.
 	unit := "le budget de la defense a double en dix ans."
 	stream := &fakeSegmentStream{transcripts: finalize(domain.Segment{Start: time.Second, End: 2 * time.Second, Text: unit, Speaker: "A"})}
 	matcher := liveMatcher{matches: map[string][]domain.SegmentMatch{}}
@@ -607,6 +607,36 @@ func TestPoliticalPathKnowledgeBasisVerdictIsDemoted(t *testing.T) {
 	}
 	if seen := verifier.seen(); len(seen) != 1 || seen[0] != unit {
 		t.Fatalf("verifier calls = %v, want exactly the routed claim", seen)
+	}
+}
+
+func TestPoliticalPathImpreciseClaimIsCredibleNotMisleading(t *testing.T) {
+	t.Parallel()
+	unit := "la region a verse 50 millions aux clubs."
+	evidence := srcEvidence(source.KindWebSearch, "region", "la region a verse 52,4 millions aux clubs")
+	stream := &fakeSegmentStream{transcripts: finalize(domain.Segment{Start: time.Second, End: 2 * time.Second, Text: unit, Speaker: "A"})}
+	router := &fakeRouterRetriever{byClaim: map[string][]source.Evidence{unit: {evidence}}}
+	verifier := &fakePoliticalVerifier{byClaim: map[string]PoliticalVerdict{
+		unit: {
+			Literal: LiteralAccurate, Basis: BasisEvidence, Confidence: 0.9, Flags: []string{FlagImprecise},
+			Citations: []EvidenceCitation{{EvidenceID: evidence.ID.String(), QuotedSpan: "52,4 millions"}},
+		},
+	}}
+	a := politicalFixture(t, stream, liveMatcher{}, VerifyPathConfig{
+		Decomposer: fakeDecomposer{byText: map[string][]string{unit: {unit}}},
+		Verifier:   &fakeVerifier{},
+	}, PoliticalConfig{Classifier: fakeClassifier{}, Retriever: router, Verifier: verifier})
+
+	events := runVerifyPath(t, a)
+
+	results := resultsForClaim(events, firstOfKind(events, LiveEventClaims).Claims[0].ClaimID)
+	verdict := results[len(results)-1].Verdict
+	if verdict == nil || verdict.Verdict != VerdictCredible || !slices.Equal(verdict.Flags, []string{FlagImprecise}) {
+		t.Fatalf("verdict = %+v, want credible and imprecise", verdict)
+	}
+	tallies := speakerTallies(events)
+	if len(tallies) != 1 || tallies[0].Credible != 1 || tallies[0].MisleadingFraming != 0 {
+		t.Fatalf("tallies = %+v, want one credible claim and no misleading framing", tallies)
 	}
 }
 

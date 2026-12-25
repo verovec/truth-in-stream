@@ -93,14 +93,14 @@ type DecomposedClaim struct {
 //
 // Literal and Flags are the political path's two orthogonal axes and are zero on
 // the credibility-only path (so a non-political verdict is byte-for-byte the
-// legacy shape). Literal is the face-value verdict (accurate/inaccurate/
-// unverifiable); Flags is the subset of the closed manipulation vocabulary
+// legacy shape). Literal is the verdict on the substance (accurate/inaccurate/
+// unverifiable); Flags is the subset of the closed flag vocabulary
 // (missing-context, cherry-picked, outdated, misattributed, misleading-causation)
 // that applies to the claim's framing, independent of whether the literal claim is
-// true. Verdict (the credibility axis) is derived from Literal on the political
-// path so the per-speaker tally and the existing frontend verdict contract keep
-// working; the frontend (VER-104) reads Literal and Flags for the two-axis
-// display.
+// true, plus imprecise, which only fits an accurate claim. Verdict (the credibility
+// axis) is derived from Literal on the political path so the per-speaker tally and the
+// existing frontend verdict contract keep working; the frontend (VER-104) reads
+// Literal and Flags for the two-axis display.
 type VerifiedVerdict struct {
 	Verdict    string
 	Basis      string
@@ -1012,7 +1012,7 @@ func (vp *VerifyPath) recordSpeakerTally(ctx context.Context, out chan<- LiveEve
 	if speaker == "" || verdict == nil {
 		return
 	}
-	tally := mem.observeVerdict(speaker, verdict.Verdict, len(verdict.Flags) > 0)
+	tally := mem.observeVerdict(speaker, verdict.Verdict, hasManipulationFlag(verdict.Flags))
 	_ = sendEvent(ctx, out, LiveEvent{Kind: LiveEventSpeakerTally, SpeakerTally: &tally})
 }
 

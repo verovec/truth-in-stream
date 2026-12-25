@@ -926,8 +926,8 @@ func TestLiveHandlerForwardsSpeakerTally(t *testing.T) {
 func TestLiveHandlerForwardsPoliticalTwoAxisVerdict(t *testing.T) {
 	t.Parallel()
 	// A political per-claim verdict serializes its two orthogonal axes onto the wire:
-	// the literal verdict and the manipulation flags, alongside the credibility verdict
-	// and the cited source, so the frontend (VER-104) can render the two-axis display.
+	// the literal verdict and the flags, alongside the credibility verdict and the cited
+	// source, so the frontend (VER-104) can render the two-axis display.
 	seg := domain.Segment{Start: time.Second, End: 2 * time.Second, Text: "le chômage a baissé", Speaker: "A"}
 	cite := domain.SegmentMatch{Kind: domain.MatchKindEvidence, Claim: "taux", Similarity: 1, EvidenceID: "insee:CHOM:0", Sources: []domain.Source{{Title: "INSEE", URL: "https://insee.fr/x"}}}
 	fake := &recordingLive{events: []service.LiveEvent{

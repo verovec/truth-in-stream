@@ -1,7 +1,7 @@
 "use client";
 
 import type { Verdict } from "@/lib/fact-check/api";
-import type { LiteralVerdict, ManipulationFlag } from "@/lib/live/frames";
+import type { ClaimFlag, LiteralVerdict } from "@/lib/live/frames";
 import { useAppI18n } from "@/components/i18n/app-i18n";
 
 // The legacy evidence path's stance verdicts, tied to the shared semantic
@@ -47,7 +47,8 @@ const LITERAL_STYLES: Record<LiteralVerdict, string> = {
     "bg-verdict-unverifiable/15 text-verdict-unverifiable dark:bg-verdict-unverifiable/15",
 };
 
-// LiteralBadge shows the face-value verdict (the political path's literal axis).
+// LiteralBadge shows the verdict on the claim's substance (the political path's
+// literal axis).
 // It stands apart from the credibility verdict so a viewer reads "is the claim
 // true" separately from "can I trust the speaker", and apart from the flag chips
 // so an accurate-but-cherry-picked claim shows both at once.
@@ -62,18 +63,18 @@ export function LiteralBadge({ literal }: { literal: LiteralVerdict }) {
   );
 }
 
-// FlagChips renders the manipulation flags a claim carries, orthogonal to its
+// FlagChips renders the flags a claim carries, orthogonal to its
 // literal verdict: a literally accurate claim can still be flagged. An empty list
 // renders nothing, so a flagless claim shows no chip row. The dictionary's flag
 // map is keyed by the closed wire vocabulary, so a new flag added to the wire
 // enum fails to compile here until both locales give it a label - a flag can
 // never render as a raw slug.
-export function FlagChips({ flags }: { flags: readonly ManipulationFlag[] }) {
+export function FlagChips({ flags }: { flags: readonly ClaimFlag[] }) {
   const { t } = useAppI18n();
   if (flags.length === 0) {
     return null;
   }
-  const labels: Record<ManipulationFlag, string> = t.claims.flags;
+  const labels: Record<ClaimFlag, string> = t.claims.flags;
   return (
     <ul aria-label={t.claims.flagsAria} className="flex flex-wrap gap-1">
       {flags.map((flag) => (

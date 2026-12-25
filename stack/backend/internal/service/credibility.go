@@ -1,5 +1,7 @@
 package service
 
+import "slices"
+
 // VerdictCredible, VerdictDisputed, and VerdictUnverifiable are the credibility
 // verdict states the verify path emits per claim. They mirror the verify package's
 // labels so a verdict the verifier returned, a borrowed curated verdict, and the
@@ -13,8 +15,8 @@ const (
 )
 
 // LiteralAccurate, LiteralInaccurate, and LiteralUnverifiable are the political
-// path's literal-axis verdict labels: is the claim, taken at face value, true
-// against the routed evidence? They mirror the verify package's two-axis labels so
+// path's literal-axis verdict labels: is the claim true in substance against the
+// routed evidence? They mirror the verify package's two-axis labels so
 // a verdict the political verifier returned and the service's mapping onto the
 // credibility axis (credibilityFromLiteral) live in one vocabulary without the
 // service layer importing the adapter package.
@@ -24,17 +26,29 @@ const (
 	LiteralUnverifiable = "unverifiable"
 )
 
-// The manipulation-flag vocabulary for the political path's second axis, mirrored
-// from the verify package so the service carries a flag through to the wire without
-// importing the adapter. The set is closed; the verifier adapter's guard drops
-// anything outside it before a flag reaches the live path.
+// The flag vocabulary for the political path's second axis, mirrored from the verify
+// package so the service carries a flag through to the wire without importing the
+// adapter. The set is closed; the verifier adapter's guard drops anything outside it
+// before a flag reaches the live path.
 const (
 	FlagMissingContext      = "missing-context"
 	FlagCherryPicked        = "cherry-picked"
 	FlagOutdated            = "outdated"
 	FlagMisattributed       = "misattributed"
 	FlagMisleadingCausation = "misleading-causation"
+	FlagImprecise           = "imprecise"
 )
+
+// hasManipulationFlag reports whether any flag calls the claim's framing misleading.
+// An imprecise claim is only slightly off on a detail, so it does not count.
+func hasManipulationFlag(flags []string) bool {
+	return slices.ContainsFunc(flags, func(flag string) bool { return flag != FlagImprecise })
+}
+
+// withoutImprecise returns the flags without the imprecise one, leaving the input untouched.
+func withoutImprecise(flags []string) []string {
+	return slices.DeleteFunc(slices.Clone(flags), func(flag string) bool { return flag == FlagImprecise })
+}
 
 // BasisEvidence and BasisKnowledge tag what a verdict rests on: a surviving
 // citation, or the verifier's world-knowledge tiebreaker. The service carries the
@@ -54,7 +68,7 @@ const (
 // MisleadingFraming is the political path's separate count of this speaker's
 // claims that carried at least one manipulation flag (cherry-picked, missing
 // context, ...). It is orthogonal to the credibility tallies: a claim can be
-// literally accurate (counted Credible) yet carry a flag (counted
+// literally accurate (counted Credible) yet carry a manipulation flag (counted
 // MisleadingFraming), so the UI can distinguish an outright falsehood from
 // honest-but-misleading framing. It stays zero on the credibility-only
 // (non-political) verify path, which emits no flags.

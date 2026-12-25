@@ -6,7 +6,7 @@ import {
   type ClaimsState,
   emptyClaims,
 } from "./claims";
-import type { ClaimStatus, ClaimVerdict, ManipulationFlag } from "./frames";
+import type { ClaimFlag, ClaimStatus, ClaimVerdict } from "./frames";
 import type { LiveStatement } from "./statements";
 import { emptySummary, summarizeStatements } from "./summary";
 
@@ -55,7 +55,7 @@ function unitClaims(
   claims: {
     status: ClaimStatus;
     verdict?: ClaimVerdict;
-    flags?: ManipulationFlag[];
+    flags?: ClaimFlag[];
   }[],
 ): ClaimsState {
   const ids = claims.map((_, i) => `${unitId}-${i}`);
@@ -292,5 +292,21 @@ describe("summarizeStatements on the verify path (claims-aware)", () => {
       contradicts: 1,
       misleadingFraming: 1,
     });
+  });
+
+  test("counts only the manipulation flags on the misleading-framing axis", () => {
+    const summary = summarizeStatements(
+      [analysing("u1", 0)],
+      unitClaims("u1", [
+        { status: "verified", verdict: "credible", flags: ["imprecise"] },
+        {
+          status: "verified",
+          verdict: "credible",
+          flags: ["imprecise", "cherry-picked"],
+        },
+      ]),
+    );
+
+    expect(summary).toMatchObject({ corroborates: 2, misleadingFraming: 1 });
   });
 });

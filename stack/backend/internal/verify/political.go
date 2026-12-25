@@ -3,6 +3,7 @@ package verify
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/verovec/truth-in-stream/backend/internal/llm"
 )
@@ -14,11 +15,12 @@ import (
 // the credibility verifier (Verify/Result, which the retrieve-then-verify callers
 // still use): VerifyPolitical returns two orthogonal axes -
 //
-//   - literal:  accurate | inaccurate | unverifiable  - is the claim, taken at
-//     face value, true against the supplied evidence?
+//   - literal:  accurate | inaccurate | unverifiable  - is the claim true in
+//     substance against the supplied evidence?
 //   - flags:    a subset of {missing-context, cherry-picked, outdated,
-//     misattributed, misleading-causation} - is the framing honest, independent
-//     of whether the literal claim is true?
+//     misattributed, misleading-causation, imprecise} - is the framing honest,
+//     independent of whether the literal claim is true? And, for an accurate claim
+//     only, is a detail slightly off (imprecise)?
 //
 // plus a confidence, citations into the supplied evidence (evidence_id +
 // quoted_span), and a French rationale. It runs one forced tool call at
@@ -38,20 +40,19 @@ import (
 // This judgment surface is consumed by the orchestration capstone, the frontend,
 // and the golden eval; it stays inert until those wire it behind FACTCHECK_POLITICAL.
 
-// Literal verdict labels. The literal axis answers only "is the claim true as
-// stated", independent of framing: accurate if the supplied evidence affirms it,
-// inaccurate if the evidence contradicts it, and unverifiable when nothing settles
-// it - a subjective, private, or otherwise indeterminate claim.
+// Literal verdict labels. The literal axis answers only "is the claim true in
+// substance", independent of framing. inaccurate is kept for a real contradiction:
+// evidence that merely fails to confirm a claim leaves it unverifiable.
 const (
 	LiteralAccurate     = "accurate"
 	LiteralInaccurate   = "inaccurate"
 	LiteralUnverifiable = "unverifiable"
 )
 
-// Manipulation flags. The flags axis is orthogonal to the literal verdict: a claim
-// can be literally accurate yet cherry-picked or stripped of context. The
-// vocabulary is closed; ValidatePoliticalCitations drops anything outside it so a
-// hallucinated flag never renders.
+// Claim flags. The flags axis is orthogonal to the literal verdict: a claim can be
+// literally accurate yet cherry-picked or stripped of context. The vocabulary is
+// closed; ValidatePoliticalCitations drops anything outside it so a hallucinated
+// flag never renders.
 const (
 	// FlagMissingContext marks a claim that omits qualifying context that
 	// materially changes its meaning.
@@ -68,6 +69,9 @@ const (
 	// FlagMisleadingCausation marks a claim that asserts or implies a causal link
 	// the evidence does not support.
 	FlagMisleadingCausation = "misleading-causation"
+	// FlagImprecise marks a claim right in substance but slightly off on a figure, a
+	// date or a word. Unlike the other flags it is not a manipulation.
+	FlagImprecise = "imprecise"
 )
 
 // politicalToolName is the single tool the model is forced to call for the
@@ -79,20 +83,21 @@ const politicalToolName = "record_assessment"
 // politicalSystemPrompt is the French two-axis verifier frame. It is deterministic
 // and minimal. It instructs the model to (1) judge the literal verdict against the
 // supplied evidence first, primary sources outranking corroborating fact-check
-// archives; (2) flag dishonest framing on the orthogonal flags axis even when the
-// literal claim is accurate; (3) never infer the speaker's intent - it judges the
-// claim and its framing, not motive, so no "le locuteur ment". The citation
+// archives; (2) flag dishonest or imprecise framing on the orthogonal flags axis even
+// when the literal claim is accurate; (3) never infer the speaker's intent - it judges
+// the claim and its framing, not motive, so no "le locuteur ment". The citation
 // requirement for evidence verdicts is stated and then enforced deterministically.
 const politicalSystemPrompt = "Tu évalues une affirmation factuelle isolée sur DEUX axes distincts, pour un fact-checking de débats politiques français. " +
 	"Chaque passage de preuve porte un evidence_id. " +
-	"AXE 1 — verdict littéral : l'affirmation est-elle exacte telle qu'énoncée ? " +
+	"AXE 1 — verdict littéral : l'affirmation est-elle vraie sur le fond ? " +
 	"Juge d'abord contre les preuves fournies ; une source primaire (institution, donnée officielle, texte) prime sur une archive de fact-check qui ne fait que corroborer. " +
-	"Réponds \"accurate\" si une preuve l'affirme, \"inaccurate\" si une preuve la contredit, " +
-	"\"unverifiable\" si rien ne tranche — affirmation subjective, privée, anecdotique, ou indéterminée. " +
+	"Réponds \"accurate\" si une preuve en confirme le fond, même à un léger écart près (30 000 au lieu de 31 200). " +
+	"Réponds \"inaccurate\" si une preuve dit le contraire ou établit un fait nettement différent : autre chiffre (20 % au lieu de 14 %), tendance inverse, autre auteur, acte d'une autre nature. Un cadrage trompeur ne rend pas l'affirmation inaccurate : il relève de l'axe 2. " +
+	"Réponds \"unverifiable\" si les preuves qui portent sur l'affirmation ne la confirment ni ne la contredisent (ne pas confirmer n'est pas contredire), ou si l'affirmation est subjective, privée ou anecdotique. " +
 	"Un verdict appuyé sur une preuve a la base \"evidence\" et DOIT citer au moins un passage par son evidence_id, en reproduisant la portion exacte utilisée. " +
 	"Si aucun passage ne porte sur l'affirmation, replie-toi sur tes connaissances générales avec la base \"knowledge\" et une confiance modérée. " +
-	"AXE 2 — drapeaux de manipulation : indépendamment du verdict littéral, le cadrage est-il honnête ? " +
-	"Choisis le sous-ensemble pertinent parmi : missing-context (contexte qualifiant omis), cherry-picked (période ou sous-ensemble choisi pour tromper), outdated (donnée périmée), misattributed (citation ou position mal attribuée), misleading-causation (lien de cause à effet non étayé). " +
+	"AXE 2 — drapeaux : indépendamment du verdict littéral, le cadrage est-il honnête et précis ? " +
+	"Choisis le sous-ensemble pertinent parmi : missing-context (contexte qualifiant omis), cherry-picked (période ou sous-ensemble choisi pour tromper), outdated (donnée périmée), misattributed (citation ou position mal attribuée), misleading-causation (lien de cause à effet non étayé), imprecise (fond exact, mais un chiffre, une date ou un mot s'écarte légèrement de la preuve). " +
 	"Une affirmation peut être \"accurate\" ET porter un drapeau (par ex. un chiffre exact sur une période cherry-pickée). N'invente aucun drapeau hors de cette liste. " +
 	"Ne juge JAMAIS l'intention du locuteur (n'écris jamais qu'il ment ou cherche à tromper) : juge uniquement l'affirmation et son cadrage. " +
 	"Ne traite pas un passage comme pertinent au seul motif qu'il partage le sujet. " +
@@ -100,13 +105,14 @@ const politicalSystemPrompt = "Tu évalues une affirmation factuelle isolée sur
 	"Enregistre ton évaluation avec l'outil record_assessment."
 
 // PoliticalResult is the verifier's two-axis assessment of one claim. Literal is
-// the face-value verdict (accurate/inaccurate/unverifiable); Flags is the subset of
-// the closed manipulation vocabulary that applies to the claim's framing, and is
+// the verdict on its substance (accurate/inaccurate/unverifiable); Flags is the
+// subset of the closed flag vocabulary that applies to the claim, and is
 // orthogonal to Literal. Basis is evidence (grounded in a surviving citation) or
 // knowledge (world-knowledge tiebreaker, capped confidence). After the citation
 // guard runs, Citations holds only validated groundings, Flags holds only known and
-// deduplicated flags, an evidence verdict that lost its last citation has been
-// demoted to knowledge, and an unverifiable verdict carries no citations.
+// deduplicated flags (imprecise only next to a sourced accurate verdict), an
+// evidence verdict that lost its last citation has been demoted to knowledge, and
+// an unverifiable verdict carries no citations.
 type PoliticalResult struct {
 	Literal    string     `json:"literal"`
 	Basis      string     `json:"basis"`
@@ -133,12 +139,12 @@ func (c *Client) VerifyPolitical(ctx context.Context, claim string, passages []P
 		MaxTokens: maxTokens,
 		Tool: llm.Tool{
 			Name:        politicalToolName,
-			Description: "Record the two-axis assessment (literal verdict plus manipulation flags) for the claim against the supplied evidence.",
+			Description: "Record the two-axis assessment (literal verdict plus flags) for the claim against the supplied evidence.",
 			Properties: map[string]any{
 				"literal": map[string]any{
 					"type":        "string",
 					"enum":        []string{LiteralAccurate, LiteralInaccurate, LiteralUnverifiable},
-					"description": "accurate if the claim is true as stated, inaccurate if a passage contradicts it, unverifiable if nothing can settle it",
+					"description": "accurate if the claim is true in substance, inaccurate if a passage contradicts it or establishes a clearly different fact, unverifiable if nothing can settle it",
 				},
 				"basis": map[string]any{
 					"type":        "string",
@@ -147,10 +153,10 @@ func (c *Client) VerifyPolitical(ctx context.Context, claim string, passages []P
 				},
 				"flags": map[string]any{
 					"type":        "array",
-					"description": "the subset of manipulation flags that apply to the framing, orthogonal to the literal verdict; empty if the framing is honest",
+					"description": "the subset of flags that apply to the framing, orthogonal to the literal verdict; empty if the framing is honest and precise",
 					"items": map[string]any{
 						"type": "string",
-						"enum": []string{FlagMissingContext, FlagCherryPicked, FlagOutdated, FlagMisattributed, FlagMisleadingCausation},
+						"enum": politicalFlags,
 					},
 				},
 				"confidence": map[string]any{
@@ -190,13 +196,14 @@ func (c *Client) VerifyPolitical(ctx context.Context, claim string, passages []P
 	return ValidatePoliticalCitations(res, passages), nil
 }
 
-// knownPoliticalFlags is the closed manipulation-flag vocabulary the guard accepts.
-var knownPoliticalFlags = map[string]struct{}{
-	FlagMissingContext:      {},
-	FlagCherryPicked:        {},
-	FlagOutdated:            {},
-	FlagMisattributed:       {},
-	FlagMisleadingCausation: {},
+// politicalFlags is the closed flag vocabulary the model may use and the guard accepts.
+var politicalFlags = []string{
+	FlagMissingContext,
+	FlagCherryPicked,
+	FlagOutdated,
+	FlagMisattributed,
+	FlagMisleadingCausation,
+	FlagImprecise,
 }
 
 // ValidatePoliticalCitations is the deterministic guard for the two-axis result,
@@ -204,31 +211,34 @@ var knownPoliticalFlags = map[string]struct{}{
 // model call and is directly unit-testable without the model. It shares the
 // credibility guard's citation validation (validCitations) and grounding epistemics
 // (groundVerdict) so the anti-hallucination rules cannot diverge between the two
-// verifiers, and adds one rule of its own: it drops any flag outside the closed
+// verifiers, and adds two rules of its own. It drops any flag outside the closed
 // vocabulary and deduplicates the rest (sanitizeFlags), preserving the model's
-// order, so a hallucinated or repeated flag never reaches the UI. Flags survive on
-// every verdict, including unverifiable - the framing can be dishonest regardless of
-// whether the literal claim can be settled.
+// order, so a hallucinated or repeated flag never reaches the UI. And it keeps
+// imprecise, "right, but slightly off", only on an accurate claim that a source
+// confirms. The other flags survive on every verdict, including unverifiable - the
+// framing can be dishonest regardless of whether the literal claim can be settled.
 func ValidatePoliticalCitations(res PoliticalResult, passages []Passage) PoliticalResult {
-	res.Flags = sanitizeFlags(res.Flags)
 	res.Citations = validCitations(res.Citations, passages)
 	res.Basis, res.Citations, res.Confidence = groundVerdict(
 		res.Literal == LiteralUnverifiable, res.Basis, res.Citations, res.Confidence,
 	)
+	mayBeImprecise := res.Literal == LiteralAccurate && res.Basis == BasisEvidence
+	res.Flags = sanitizeFlags(res.Flags, mayBeImprecise)
 	return res
 }
 
-// sanitizeFlags drops flags outside the closed vocabulary and deduplicates the
-// rest, preserving the order the model returned them in. A nil or all-invalid input
-// yields nil, so an honest-framing verdict carries no flag slice.
-func sanitizeFlags(flags []string) []string {
+// sanitizeFlags drops flags outside the closed vocabulary, and imprecise unless it
+// may apply, and deduplicates the rest, preserving the order the model returned them
+// in. A nil or all-invalid input yields nil, so an honest-framing verdict carries no
+// flag slice.
+func sanitizeFlags(flags []string, mayBeImprecise bool) []string {
 	if len(flags) == 0 {
 		return nil
 	}
 	seen := make(map[string]struct{}, len(flags))
 	out := make([]string, 0, len(flags))
 	for _, f := range flags {
-		if _, ok := knownPoliticalFlags[f]; !ok {
+		if !slices.Contains(politicalFlags, f) || (f == FlagImprecise && !mayBeImprecise) {
 			continue
 		}
 		if _, dup := seen[f]; dup {

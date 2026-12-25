@@ -204,11 +204,11 @@ const claimResultType = "claim_result"
 // rather than empty.
 //
 // Literal and Flags are the political path's two orthogonal axes (FACTCHECK_POLITICAL
-// on): Literal is the face-value verdict (accurate|inaccurate|unverifiable) and
-// Flags is the subset of the closed manipulation vocabulary that applies to the
-// framing. Both are omitted on the credibility-only path, so a flag-off frame is
-// byte-for-byte the legacy shape; the frontend (VER-104) keys its two-axis display
-// on them.
+// on): Literal is the verdict on the claim's substance
+// (accurate|inaccurate|unverifiable) and Flags is the subset of the closed flag
+// vocabulary that applies to it. Both are omitted on the credibility-only path, so a
+// flag-off frame is byte-for-byte the legacy shape; the frontend (VER-104) keys its
+// two-axis display on them.
 type claimResultFrame struct {
 	Type        string                `json:"type"`
 	ID          string                `json:"id"`

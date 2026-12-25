@@ -81,7 +81,7 @@ const (
 	LiteralUnverifiable = verify.LiteralUnverifiable
 )
 
-// Manipulation flags. They mirror the verify package's closed flag vocabulary so
+// Claim flags. They mirror the verify package's closed flag vocabulary so
 // an expected flag set and a recorded model flag set cannot drift from the labels
 // the guard accepts.
 const (
@@ -90,6 +90,7 @@ const (
 	FlagOutdated            = verify.FlagOutdated
 	FlagMisattributed       = verify.FlagMisattributed
 	FlagMisleadingCausation = verify.FlagMisleadingCausation
+	FlagImprecise           = verify.FlagImprecise
 )
 
 // Passage is one retrieved evidence passage for a golden case: the stable
@@ -124,10 +125,10 @@ type ModelVerdict struct {
 }
 
 // Case is one labeled French political golden statement: the claim, the literal
-// verdict the evidence actually warrants (ExpectedLiteral), the manipulation
-// flags the framing actually warrants (ExpectedFlags), the claim type the case
-// exercises, a provenance note justifying the labels, the retrieved passages, and
-// the recorded model verdict. Adversarial marks the true-but-misleading and
+// verdict the evidence actually warrants (ExpectedLiteral), the flags the framing
+// actually warrants (ExpectedFlags), the claim type the case exercises, a
+// provenance note justifying the labels, the retrieved passages, and the recorded
+// model verdict. Adversarial marks the true-but-misleading and
 // same-topic-opposite-truth cases that are the redesign's whole point.
 //
 // Category and Relevant add the retrieval axis. Category, when set, is one of the
@@ -269,7 +270,7 @@ func validLiteral(v string) bool {
 	return v == LiteralAccurate || v == LiteralInaccurate || v == LiteralUnverifiable
 }
 
-// knownFlags is the closed manipulation-flag vocabulary, mirrored from the verify
+// knownFlags is the closed flag vocabulary, mirrored from the verify
 // package so an authoring slip in the golden set is caught at load time.
 var knownFlags = map[string]struct{}{
 	FlagMissingContext:      {},
@@ -277,6 +278,7 @@ var knownFlags = map[string]struct{}{
 	FlagOutdated:            {},
 	FlagMisattributed:       {},
 	FlagMisleadingCausation: {},
+	FlagImprecise:           {},
 }
 
 // validateFlags reports an error if any flag is outside the closed vocabulary.
@@ -290,9 +292,8 @@ func validateFlags(caseID, which string, flags []string) error {
 }
 
 // Outcome is the political path's two-axis judgment of one case, reduced to the
-// two graded axes: the literal verdict and the (sorted) set of surviving
-// manipulation flags. It is what the harness scores against the case's expected
-// labels.
+// two graded axes: the literal verdict and the (sorted) set of surviving flags.
+// It is what the harness scores against the case's expected labels.
 type Outcome struct {
 	Literal string
 	Flags   []string

@@ -90,23 +90,30 @@ export type VerdictBasis = "evidence" | "knowledge";
 // UI distinguishes a borrowed verdict from a reasoned one by this tag.
 export type VerdictSource = "curated" | "verified";
 
-// LiteralVerdict is the political path's face-value axis (FACTCHECK_POLITICAL on):
-// is the claim, taken literally, accurate against the supplied evidence? It is
-// orthogonal to ManipulationFlag - a claim can be literally accurate yet
+// LiteralVerdict is the political path's literal axis (FACTCHECK_POLITICAL on):
+// is the claim true in substance against the supplied evidence? It is
+// orthogonal to ClaimFlag - a claim can be literally accurate yet
 // cherry-picked. The credibility ClaimVerdict is derived from it on the backend, so
 // a flag-off frame carries the credibility verdict and no literal axis.
 export type LiteralVerdict = "accurate" | "inaccurate" | "unverifiable";
 
-// ManipulationFlag is one entry of the closed framing-honesty vocabulary the
-// verifier may attach to a claim (FACTCHECK_POLITICAL on), orthogonal to the
-// literal verdict. The set is fixed: a value outside it is dropped on parse so a
-// future or hallucinated flag never mis-renders.
-export type ManipulationFlag =
+// ClaimFlag is one entry of the closed flag vocabulary the verifier may attach to
+// a claim (FACTCHECK_POLITICAL on), orthogonal to the literal verdict. The set is
+// fixed: a value outside it is dropped on parse so a future or hallucinated flag
+// never mis-renders.
+export type ClaimFlag =
   | "missing-context"
   | "cherry-picked"
   | "outdated"
   | "misattributed"
-  | "misleading-causation";
+  | "misleading-causation"
+  | "imprecise";
+
+// isManipulationFlag tells the flags that call a claim's framing misleading from
+// "imprecise", which only says that a right claim is slightly off on a detail.
+export function isManipulationFlag(flag: ClaimFlag): boolean {
+  return flag !== "imprecise";
+}
 
 // ClaimSpan locates the verbatim words a claim was extracted from inside one
 // transcript segment: the segment's correlation id (the subtitle id statement
@@ -158,8 +165,8 @@ export type ClaimsFrame = {
 // errored claim, error is the failure reason.
 //
 // literal and flags are the political path's two orthogonal axes
-// (FACTCHECK_POLITICAL on): literal is the face-value verdict and flags the subset
-// of the manipulation vocabulary that applies. Both are absent on the
+// (FACTCHECK_POLITICAL on): literal is the verdict on the claim's substance and
+// flags the subset of the flag vocabulary that applies. Both are absent on the
 // credibility-only path, so a flag-off frame keeps the legacy shape; verdict
 // (derived from literal on the backend) is present on both paths.
 //
@@ -179,7 +186,7 @@ export type ClaimResultFrame = {
   sourceUrl?: string;
   verdict?: ClaimVerdict;
   literal?: LiteralVerdict;
-  flags?: ManipulationFlag[];
+  flags?: ClaimFlag[];
   basis?: VerdictBasis;
   confidence?: number;
   rationale?: string;
@@ -239,12 +246,13 @@ const LITERAL_VERDICTS: ReadonlySet<string> = new Set([
   "unverifiable",
 ]);
 
-const MANIPULATION_FLAGS: ReadonlySet<string> = new Set([
+const CLAIM_FLAGS: ReadonlySet<string> = new Set([
   "missing-context",
   "cherry-picked",
   "outdated",
   "misattributed",
   "misleading-causation",
+  "imprecise",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -459,8 +467,8 @@ export function parseLiveFrameValue(value: unknown): LiveFrame | null {
       // hallucinated or future value. An empty result leaves flags absent so a
       // flagless claim is byte-for-byte the legacy shape.
       const flags = value.flags.filter(
-        (flag): flag is ManipulationFlag =>
-          typeof flag === "string" && MANIPULATION_FLAGS.has(flag),
+        (flag): flag is ClaimFlag =>
+          typeof flag === "string" && CLAIM_FLAGS.has(flag),
       );
       if (flags.length > 0) {
         frame.flags = flags;

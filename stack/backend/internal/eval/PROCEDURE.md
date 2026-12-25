@@ -33,7 +33,7 @@ gate has teeth on each backend. It asserts two recorded baselines:
 
 - `baselineLiteralAccuracy` — the fraction of cases whose literal verdict
   (`accurate | inaccurate | unverifiable`) matches the label.
-- `baselineFlagAccuracy` — the fraction of cases whose surviving manipulation-flag
+- `baselineFlagAccuracy` — the fraction of cases whose surviving flag
   set exactly equals the expected flag set.
 
 Because the model output is recorded, the gate is a **regression guard on the
@@ -44,7 +44,7 @@ gate scores 100/100 under either backend and **cannot** stand in for a real
 Gemini-vs-Haiku quality comparison. A change that breaks verdict mapping, citation
 grounding, or flag sanitization drops the measured accuracy below the recorded
 baseline and fails the gate. The current recorded baseline is **100% literal / 100%
-flag** over 38 cases, because every recorded verdict is authored to the label and
+flag** over the whole set, because every recorded verdict is authored to the label and
 every citation span is an exact substring of its passage (so the guard keeps it).
 
 The offline gate alone is **not** sufficient evidence to flip the production
@@ -125,11 +125,11 @@ everything else fixed (same retrieval, same corpus, same golden statements):
 
 The two axes are independent and a provider can pass one and fail the other:
 
-- **Literal-axis accuracy** — did the provider get the face-value verdict
+- **Literal-axis accuracy** — did the provider get the verdict on the substance
   (`accurate | inaccurate | unverifiable`) right? Read the per-label breakdown, not
   just the headline: a provider that scores well overall but collapses one label
   (e.g. calls every `unverifiable` claim `inaccurate`) is not interchangeable.
-- **Flag-axis accuracy** — did the surviving manipulation-flag set exactly match the
+- **Flag-axis accuracy** — did the surviving flag set exactly match the
   expected set? This is the redesign's hard part (true-but-misleading framing) and is
   where a cheaper model most often regresses; weight the adversarial cases here.
 

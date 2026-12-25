@@ -108,7 +108,7 @@ Two feature flags gate this:
 - `FACTCHECK_VERIFY_PATH` — turns on the retrieve-then-verify path (decompose,
   route, retrieve, verify). Off = the legacy gate-and-match path.
 - `FACTCHECK_POLITICAL` — turns on the two-axis political verifier (a *literal*
-  verdict **plus** *manipulation flags* like cherry-picked / missing-context).
+  verdict **plus** *flags* like cherry-picked / missing-context).
 
 Key code:
 - `internal/service/verify_path.go` — the lifecycle (decompose, retrieve, verify, emit)
@@ -279,11 +279,18 @@ produces the verdict. Evidence comes from sources 1-3 and 5; the LLM decides.
   re-judge a weak verdict on a stronger reasoner off the hot path; its provider is
   decoupled from `LLM_PROVIDER`. See [`docs/configuration.md`](configuration.md).
 - **Two verifiers:**
-  - `verify/verify.go` — credibility axis: `credible | disputed | unverifiable`.
+  - `verify/verify.go` — credibility axis: `credible | disputed | unverifiable`. A small
+    gap in a figure, a date or a word stays `credible`, with no marker, and evidence that
+    merely fails to confirm the claim does not dispute it.
   - `verify/political.go` (behind `FACTCHECK_POLITICAL`) — two axes:
     1. **literal:** `accurate | inaccurate | unverifiable`
     2. **flags:** any of `missing-context, cherry-picked, outdated,
-       misattributed, misleading-causation`
+       misattributed, misleading-causation, imprecise`
+
+    "Inaccurate" needs a real contradiction: a small gap in a figure, a date or a
+    word is `accurate` + `imprecise` when a source confirms the rest, and evidence
+    that merely fails to confirm the claim is `unverifiable`. `imprecise` is not a
+    manipulation: it does not count towards a speaker's misleading framing.
 - **Grounding guard:** the LLM must return citations as `evidence_id` +
   `quoted_span`, and a deterministic check (`ValidateCitations` /
   `ValidatePoliticalCitations`) **rejects any citation whose quote isn't an exact

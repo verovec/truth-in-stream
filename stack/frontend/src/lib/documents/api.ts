@@ -7,9 +7,9 @@ import { API_BASE, toApiError } from "@/lib/http";
 import { normalizeMatch, type MatchWire } from "@/lib/fact-check/api";
 import type { LiveClaim } from "@/lib/live/claims";
 import type {
+  ClaimFlag,
   ClaimVerdict,
   LiteralVerdict,
-  ManipulationFlag,
   VerdictBasis,
   VerdictSource,
 } from "@/lib/live/frames";
@@ -280,7 +280,7 @@ type DocumentClaimWire = {
   verdict?: ClaimVerdict;
   basis?: VerdictBasis;
   literal?: LiteralVerdict;
-  flags?: ManipulationFlag[];
+  flags?: ClaimFlag[];
   confidence: number;
   rationale?: string;
   citations: MatchWire[];

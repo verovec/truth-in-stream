@@ -11,6 +11,7 @@ import (
 	"github.com/verovec/truth-in-stream/backend/internal/config"
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 	"github.com/verovec/truth-in-stream/backend/internal/service"
+	"github.com/verovec/truth-in-stream/backend/internal/verify"
 )
 
 func TestLiveAllowedOrigins(t *testing.T) {
@@ -126,4 +127,13 @@ func TestBuildRouterWebSearchKeyOptional(t *testing.T) {
 			t.Fatal("a malformed WEBSEARCH_TIMEOUT should fail fast")
 		}
 	})
+}
+
+// The service and the verifier each name the imprecise flag; if the names drifted,
+// every imprecise claim would silently count as misleading framing.
+func TestServiceAndVerifierShareTheImpreciseFlag(t *testing.T) {
+	t.Parallel()
+	if service.FlagImprecise != verify.FlagImprecise {
+		t.Errorf("service flag %q differs from verifier flag %q", service.FlagImprecise, verify.FlagImprecise)
+	}
 }

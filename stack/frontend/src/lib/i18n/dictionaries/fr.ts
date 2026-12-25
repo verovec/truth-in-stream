@@ -572,17 +572,18 @@ export const fr = {
         unverifiable: "Invérifiable",
       },
       literal: {
-        accurate: "Exact",
+        accurate: "Vrai",
         inaccurate: "Inexact",
         unverifiable: "Invérifiable",
       },
-      flagsAria: "Drapeaux de manipulation",
+      flagsAria: "Signalements",
       flags: {
         "missing-context": "Contexte manquant",
         "cherry-picked": "Données triées",
         outdated: "Périmé",
         misattributed: "Mal attribué",
         "misleading-causation": "Causalité trompeuse",
+        imprecise: "Imprécis",
       },
       sources: {
         curated: "source vérifiée",

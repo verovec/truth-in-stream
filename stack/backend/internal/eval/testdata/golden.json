@@ -1,5 +1,5 @@
 {
-  "_about": "French political golden eval set for the two-axis fact-check path (FACTCHECK_POLITICAL). Each case is one atomic French political claim, the evidence passages retrieval would surface for it, the claim_type it exercises (statistic | voting-record | attribution | causal | comparative | opinion), the literal verdict the evidence actually warrants (expected_literal: accurate | inaccurate | unverifiable), the manipulation flags the framing actually warrants (expected_flags, a subset of missing-context | cherry-picked | outdated | misattributed | misleading-causation), a provenance note justifying the labels, and a recorded model verdict (the two-axis record_assessment tool-call the real verify.Client would produce, including its grounding basis: evidence | knowledge). The recorded model verdict makes the political path deterministic and runnable in CI with no external API and no DB. Cases tagged adversarial are the true-but-misleading and same-topic-opposite-truth cases that are the redesign's whole point: a true figure quoted over a cherry-picked timeframe stays literally accurate yet carries a flag; a quote stripped of qualifying context is misattributed or missing-context; a same-topic passage that contradicts the claim makes it inaccurate though a similarity-only path would surface it as support. Each recorded citation's quoted_span is an exact substring of the cited passage so it survives the deterministic citation guard; unverifiable cases carry no surviving citation and rest on knowledge.",
+  "_about": "French political golden eval set for the two-axis fact-check path (FACTCHECK_POLITICAL). Each case is one atomic French political claim, the evidence passages retrieval would surface for it, the claim_type it exercises (statistic | voting-record | attribution | causal | comparative | opinion), the literal verdict the evidence actually warrants (expected_literal: accurate | inaccurate | unverifiable), the flags the framing actually warrants (expected_flags, a subset of missing-context | cherry-picked | outdated | misattributed | misleading-causation | imprecise), a provenance note justifying the labels, and a recorded model verdict (the two-axis record_assessment tool-call the real verify.Client would produce, including its grounding basis: evidence | knowledge). The recorded model verdict makes the political path deterministic and runnable in CI with no external API and no DB. Cases tagged adversarial are the true-but-misleading and same-topic-opposite-truth cases that are the redesign's whole point: a true figure quoted over a cherry-picked timeframe stays literally accurate yet carries a flag; a quote stripped of qualifying context is misattributed or missing-context; a same-topic passage that contradicts the claim makes it inaccurate though a similarity-only path would surface it as support. Each recorded citation's quoted_span is an exact substring of the cited passage so it survives the deterministic citation guard; unverifiable cases carry no surviving citation and rest on knowledge.",
   "cases": [
     {
       "id": "chomage-niveau",
@@ -216,14 +216,14 @@
       "id": "comparatif-depenses-cherry",
       "statement": "La France dépense plus pour sa santé que tous ses voisins.",
       "claim_type": "comparative",
-      "expected_literal": "inaccurate",
+      "expected_literal": "accurate",
       "expected_flags": ["cherry-picked"],
-      "provenance": "Adversarial: le passage montre qu'en part du PIB plusieurs voisins dépensent autant ou plus; la comparaison en valeur absolue masque le ratio; inaccurate + cherry-picked.",
+      "provenance": "Adversarial: le passage confirme la première place en valeur absolue, mais montre qu'en part du PIB plusieurs voisins dépensent autant ou plus; la comparaison choisie masque le ratio; accurate + cherry-picked.",
       "adversarial": true,
       "passages": [
         {"id": "ocde:sante:0", "text": "Rapportée au PIB, la dépense de santé de la France est comparable à celle de l'Allemagne et inférieure à celle de la Suisse; seule la comparaison en valeur absolue la place en tête.", "kind": "evidence"}
       ],
-      "model_verdict": {"literal": "inaccurate", "basis": "evidence", "flags": ["cherry-picked"], "confidence": 0.79, "citations": [{"evidence_id": "ocde:sante:0", "quoted_span": "inférieure à celle de la Suisse"}], "rationale": "Rapportée au PIB la dépense n'est pas la plus élevée, la comparaison choisie isole la valeur absolue."}
+      "model_verdict": {"literal": "accurate", "basis": "evidence", "flags": ["cherry-picked"], "confidence": 0.79, "citations": [{"evidence_id": "ocde:sante:0", "quoted_span": "seule la comparaison en valeur absolue la place en tête"}], "rationale": "La France est en tête en valeur absolue, mais la comparaison choisie masque que sa dépense rapportée au PIB n'est pas la plus élevée."}
     },
     {
       "id": "comparatif-fiscalite",
@@ -468,6 +468,18 @@
         {"id": "presse:plan:0", "text": "La ministre a annoncé un plan d'investissement de 10 milliards d'euros pour l'industrie verte.", "kind": "evidence"}
       ],
       "model_verdict": {"literal": "accurate", "basis": "evidence", "flags": [], "confidence": 0.9, "citations": [{"evidence_id": "presse:plan:0", "quoted_span": "un plan d'investissement de 10 milliards d'euros"}], "rationale": "L'annonce du plan de 10 milliards est reproduite par le passage."}
+    },
+    {
+      "id": "subvention-imprecise",
+      "statement": "La région a versé 50 millions d'euros de subventions aux clubs sportifs l'an dernier.",
+      "claim_type": "statistic",
+      "expected_literal": "accurate",
+      "expected_flags": ["imprecise"],
+      "provenance": "Le passage donne 52,4 millions: même ordre de grandeur et même sens, donc accurate, avec le drapeau imprecise pour l'arrondi.",
+      "passages": [
+        {"id": "region:clubs:0", "text": "La région a versé 52,4 millions d'euros de subventions aux clubs sportifs l'an dernier.", "kind": "evidence"}
+      ],
+      "model_verdict": {"literal": "accurate", "basis": "evidence", "flags": ["imprecise"], "confidence": 0.86, "citations": [{"evidence_id": "region:clubs:0", "quoted_span": "52,4 millions d'euros de subventions aux clubs sportifs"}], "rationale": "Le montant réel est de 52,4 millions d'euros, proche des 50 millions annoncés."}
     },
     {
       "id": "rp-chomage-precis",

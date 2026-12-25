@@ -111,3 +111,25 @@ func TestSpeakerTallyFramingIsOrthogonal(t *testing.T) {
 		}
 	})
 }
+
+func TestHasManipulationFlag(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		flags []string
+		want  bool
+	}{
+		{"no flag", nil, false},
+		{"imprecise alone is not a manipulation", []string{FlagImprecise}, false},
+		{"cherry-picked is a manipulation", []string{FlagCherryPicked}, true},
+		{"imprecise beside a manipulation", []string{FlagImprecise, FlagCherryPicked}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := hasManipulationFlag(tc.flags); got != tc.want {
+				t.Errorf("hasManipulationFlag(%v) = %v, want %v", tc.flags, got, tc.want)
+			}
+		})
+	}
+}

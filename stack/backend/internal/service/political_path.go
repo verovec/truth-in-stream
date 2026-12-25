@@ -24,7 +24,7 @@ import (
 // (eval): a verified political result is a LiveEventResult with ClaimStatus
 // verified, Source verified (or curated for a fast borrow), and a *VerifiedVerdict
 // whose Literal is accurate/inaccurate/unverifiable, Flags is the subset of the
-// closed manipulation vocabulary, Citations are the cited source passages (each a
+// closed flag vocabulary, Citations are the cited source passages (each a
 // domain.SegmentMatch carrying its evidence id and provenance), and Confidence/
 // Rationale come from the verifier. The credibility axis (Verdict) is derived from
 // Literal so the per-speaker score and the legacy verdict contract keep working.
@@ -49,10 +49,9 @@ type PoliticalRetriever interface {
 }
 
 // PoliticalVerdict is the two-axis verifier's judgment for one claim: the literal
-// face-value verdict (accurate/inaccurate/unverifiable), the orthogonal
-// manipulation flags, the grounding basis, the calibrated confidence, the
-// validated citations (already citation-guarded by the adapter), and a French
-// rationale.
+// verdict (accurate/inaccurate/unverifiable), the orthogonal flags, the grounding
+// basis, the calibrated confidence, the validated citations (already
+// citation-guarded by the adapter), and a French rationale.
 type PoliticalVerdict struct {
 	Literal    string
 	Basis      string
@@ -63,7 +62,7 @@ type PoliticalVerdict struct {
 }
 
 // PoliticalVerifier judges one atomic claim against retrieved evidence on two
-// orthogonal axes (literal verdict plus manipulation flags) and returns a grounded
+// orthogonal axes (literal verdict plus flags) and returns a grounded
 // two-axis verdict. It is the consumer-side port the political path depends on; the
 // verify.Client (via a thin adapter over VerifyPolitical) satisfies it. It errors
 // when the judgment is unavailable; the path reports the claim's result with a
@@ -243,7 +242,8 @@ func (vp *VerifyPath) resolvePoliticalClaimBatch(ctx context.Context, claim Atom
 // unverifiable to inaccurate moves the speaker's disputed count, not just the displayed
 // row. The reasoner it reuses is the credibility Reverify: it judges the literal truth
 // of the claim against the evidence - exactly the axis a weak political verdict is
-// unsure about - while the manipulation flags (framing axis) carry through unchanged.
+// unsure about - while the flags (framing axis) carry through, except imprecise
+// on a claim that turns out inaccurate.
 func (vp *VerifyPath) maybePoliticalGate(ctx context.Context, out chan<- LiveEvent, mem *speakerMemory, pu pendingUnit, claim AtomicClaim, fast *VerifiedVerdict, evidence []source.Evidence, ret retrieved) (*VerifiedVerdict, bool, bool) {
 	if vp.secondPass == nil {
 		return fast, false, false
@@ -285,11 +285,12 @@ func (vp *VerifyPath) applyPoliticalGateBatch(ctx context.Context, claim AtomicC
 // reasoner's credibility maps back onto the literal axis (credible -> accurate,
 // disputed -> inaccurate) via literalFromCredibility, the credibility axis is
 // re-derived from that literal through the unchanged credibilityFromLiteral, and the
-// prior verdict's manipulation flags are carried through (the credibility reasoner
-// does not assess framing). The accepted re-judgment must still resolve at least one
-// citation against the routed evidence - an unresolvable grounding is no grounding.
-// Otherwise the prior verdict stands - an unverifiable prior stays unverifiable. It
-// is deterministic and table-testable.
+// prior verdict's flags are carried through (the credibility reasoner does not
+// assess framing), minus imprecise on an inaccurate claim. A claim lifted from
+// unverifiable to accurate never gains imprecise, for the same reason. The accepted
+// re-judgment must still resolve at least one citation against the routed evidence -
+// an unresolvable grounding is no grounding. Otherwise the prior verdict stands - an
+// unverifiable prior stays unverifiable. It is deterministic and table-testable.
 func (sp *secondPass) upgradePolitical(orig *VerifiedVerdict, reasoned ClaimVerdict, evidence []source.Evidence) *VerifiedVerdict {
 	if !sp.accept(reasoned) {
 		return orig
@@ -304,6 +305,10 @@ func (sp *secondPass) upgradePolitical(orig *VerifiedVerdict, reasoned ClaimVerd
 	if len(citations) == 0 {
 		return orig
 	}
+	flags := orig.Flags
+	if literal != LiteralAccurate {
+		flags = withoutImprecise(flags)
+	}
 	return &VerifiedVerdict{
 		Verdict:    credibilityFromLiteral(literal),
 		Basis:      reasoned.Basis,
@@ -311,7 +316,7 @@ func (sp *secondPass) upgradePolitical(orig *VerifiedVerdict, reasoned ClaimVerd
 		Citations:  citations,
 		Rationale:  reasoned.Rationale,
 		Literal:    literal,
-		Flags:      orig.Flags,
+		Flags:      flags,
 	}
 }
 
@@ -532,9 +537,9 @@ func similarityFromDistance(distance float32) float64 {
 
 // literalFromCredibility maps a curated borrow's credibility verdict onto the
 // literal axis so a borrowed verdict on the political path also carries its
-// face-value verdict (credible -> accurate, disputed -> inaccurate, unverifiable
-// -> unverifiable). It is the inverse of credibilityFromLiteral for the values the
-// curated corpus produces.
+// verdict on the substance (credible -> accurate, disputed -> inaccurate,
+// unverifiable -> unverifiable). It is the inverse of credibilityFromLiteral for
+// the values the curated corpus produces.
 func literalFromCredibility(verdict string) string {
 	switch verdict {
 	case VerdictCredible:

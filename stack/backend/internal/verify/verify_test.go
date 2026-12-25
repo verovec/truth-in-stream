@@ -299,6 +299,16 @@ func systemText(t *testing.T, system any) string {
 	return text
 }
 
+func TestPromptsKeepSmallGapsCredible(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(systemPrompt, "slightly off on a figure, a date or a word is still \"credible\" unless the gap changes what it makes people believe, and a passage that merely fails to confirm a claim does not contradict it") {
+		t.Error("English prompt lacks the small-gap rule")
+	}
+	if !strings.Contains(systemPromptFR, "à peine inexacte sur un chiffre, une date ou un mot reste \"credible\" sauf si l'écart change ce qu'elle fait croire, et un passage qui ne la confirme pas ne la contredit pas") {
+		t.Error("French prompt lacks the small-gap rule")
+	}
+}
+
 func TestVerifyNoPassagesJudgesFromKnowledge(t *testing.T) {
 	t.Parallel()
 	// The knowledge fallback for a sparse evidence corpus: with no passages the

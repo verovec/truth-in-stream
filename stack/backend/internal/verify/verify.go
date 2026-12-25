@@ -98,6 +98,7 @@ const systemPrompt = "You judge whether a single factual claim is credible, disp
 	"Each evidence passage is labeled with an evidence_id. First judge against the supplied evidence: " +
 	"if a passage directly affirms the claim, return \"credible\" with basis \"evidence\"; " +
 	"if a passage directly contradicts it, return \"disputed\" with basis \"evidence\". " +
+	"A claim that is only slightly off on a figure, a date or a word is still \"credible\" unless the gap changes what it makes people believe, and a passage that merely fails to confirm a claim does not contradict it. " +
 	"An evidence verdict MUST cite at least one passage by its evidence_id, quoting the exact span you relied on. " +
 	"If no supplied passage bears on the claim, fall back to your general knowledge as a tiebreaker, with basis \"knowledge\": " +
 	"return \"credible\" when the claim is broadly true or consistent with well-established consensus, " +
@@ -120,6 +121,7 @@ const systemPromptFR = "Tu juges si une seule affirmation factuelle est crédibl
 	"Chaque passage de preuve porte un evidence_id. Juge d'abord contre les preuves fournies : " +
 	"si un passage affirme directement l'affirmation, renvoie \"credible\" avec la base \"evidence\" ; " +
 	"si un passage la contredit directement, renvoie \"disputed\" avec la base \"evidence\". " +
+	"Une affirmation à peine inexacte sur un chiffre, une date ou un mot reste \"credible\" sauf si l'écart change ce qu'elle fait croire, et un passage qui ne la confirme pas ne la contredit pas pour autant. " +
 	"Un verdict appuyé sur une preuve DOIT citer au moins un passage par son evidence_id, en reproduisant la portion exacte sur laquelle tu t'appuies. " +
 	"Si aucun passage fourni ne porte sur l'affirmation, replie-toi sur tes connaissances générales pour trancher, avec la base \"knowledge\" : " +
 	"renvoie \"credible\" lorsque l'affirmation est globalement vraie ou conforme à un consensus bien établi, " +
