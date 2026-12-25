@@ -3,15 +3,13 @@ package sdmx
 import "time"
 
 // This catalog declares the institutions the generic SDMX client currently
-// ingests and their curated, politically-relevant series. Endpoint flavors and
-// series identifiers were verified July 2026 against the ECB Data Portal and OECD
-// SDMX API help pages (see package doc). SDMX-CSV parsing is stable and covered by
-// fixtures; the exact series keys are curated data selection, so an operator
-// re-confirms them on the first live dev-account run (a wrong key surfaces as an
-// empty series or a 404 in the run log and is fixed by editing the key here, no
-// pipeline change). IMF is excluded until its commercial-reuse terms are cleared;
-// Banque de France Webstat is deferred until its gateway API key and exact
-// endpoint template are registered (see docs/fact-check-sources.md).
+// ingests and their curated, politically-relevant series. SDMX-CSV parsing is
+// stable and covered by fixtures; the exact series keys are curated data selection,
+// which TestCuratedSpecsAnswerLive checks against the real APIs. A run only reveals
+// a refused key: a dataset its institution froze keeps returning its old figures.
+// IMF is excluded until its commercial-reuse terms are cleared; Banque de France
+// Webstat is deferred until its gateway API key and exact endpoint template are
+// registered (see docs/fact-check-sources.md).
 
 // Window bounds the observation period applied to a curated run. An empty field
 // leaves the spec's own default in place, so the operator can widen or narrow the
@@ -58,18 +56,13 @@ func ECBEndpoint() Endpoint {
 // the French long-term sovereign borrowing rate - the two macro figures most
 // argued over in French/EU fiscal and monetary debate.
 //
-// NOTE (verified July 2026): the ICP dataflow (HICP) was announced for
-// replacement in Feb 2026 under Eurostat methodology changes; if a live run
-// returns no observations for the ICP series, the flow ref/key must be updated to
-// the successor HICP dataset. Euro-area HICP is also ingested from Eurostat
-// directly (prc_hicp_manr), so inflation evidence is not solely dependent on this
-// series.
+// NOTE: the HICP dataflow replaced ICP, which stops at December 2025.
 var ecbSpecs = []Spec{
 	{
-		FlowRef:        "ICP",
-		Key:            "M.U2.N.000000.4.ANR",
+		FlowRef:        "HICP",
+		Key:            "M.U2.N.000000.4D0.ANR",
 		StartPeriod:    ecbDefaultStart,
-		Dataset:        "ICP",
+		Dataset:        "HICP",
 		Title:          "Inflation, indice des prix à la consommation harmonisé (glissement annuel)",
 		GeographyLabel: "la zone euro",
 		Dimensions:     []string{"ensemble des postes"},
@@ -114,19 +107,18 @@ func EurostatEndpoint() Endpoint {
 	}
 }
 
-// eurostatSpecs is the curated expanded Eurostat macro set: euro-area/France
+// eurostatSpecs is the curated expanded Eurostat macro set: French
 // consumer-price inflation, general-government gross debt, and the unemployment
 // rate - the fiscal-and-price backbone of French/EU budget debate.
 //
-// NOTE (verified July 2026 against the Eurostat data-browser DSDs): dimension keys
-// follow each dataset's published DSD order (resolved per dataset, not position);
-// re-confirmed on the first live run since a wrong key surfaces as an empty series.
+// NOTE: dimension keys follow each dataset's published DSD order. PRC_HICP_MINR
+// replaced PRC_HICP_MANR, which stops at December 2025.
 var eurostatSpecs = []Spec{
 	{
-		FlowRef:        "prc_hicp_manr",
-		Key:            "M.RCH_A.CP00.FR",
+		FlowRef:        "prc_hicp_minr",
+		Key:            "M.RCH_A.TOTAL.FR",
 		StartPeriod:    eurostatDefaultStart,
-		Dataset:        "PRC_HICP_MANR",
+		Dataset:        "PRC_HICP_MINR",
 		Title:          "Inflation, indice des prix à la consommation harmonisé (taux annuel)",
 		GeographyLabel: "France",
 		Dimensions:     []string{"ensemble des postes"},
@@ -144,12 +136,12 @@ var eurostatSpecs = []Spec{
 	},
 	{
 		FlowRef:        "une_rt_a",
-		Key:            "A.TOTAL.PC_ACT.T.FR",
+		Key:            "A.Y15-74.PC_ACT.T.FR",
 		StartPeriod:    eurostatDefaultStart,
 		Dataset:        "UNE_RT_A",
 		Title:          "Taux de chômage",
 		GeographyLabel: "France",
-		Dimensions:     []string{"ensemble", "tous âges"},
+		Dimensions:     []string{"ensemble", "15 à 74 ans"},
 		Unit:           "%",
 	},
 }
@@ -181,14 +173,13 @@ func OECDEndpoint() Endpoint {
 // France, an internationally comparable labor-market figure often cited in
 // cross-country political comparison.
 //
-// NOTE (verified July 2026): OECD migrated many legacy .Stat dataflow ids during
-// the Data Explorer transition; the flow-ref triple and key here follow the
-// current DSD_LFS unemployment dataflow and are re-confirmed on the first live
-// run.
+// NOTE: OECD migrated many legacy .Stat dataflow ids during the Data Explorer
+// transition; the flow-ref triple and key here follow the current DSD_LFS
+// unemployment dataflow.
 var oecdSpecs = []Spec{
 	{
 		FlowRef:        "OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0",
-		Key:            "FRA...._Z.Y._T.Y_GE15.M",
+		Key:            "FRA.UNE_LF_M.PT_LF_SUB._Z.Y._T.Y_GE15._Z.M",
 		StartPeriod:    oecdDefaultStart,
 		Dataset:        "DSD_LFS@DF_IALFS_UNE_M",
 		Title:          "Taux de chômage harmonisé",

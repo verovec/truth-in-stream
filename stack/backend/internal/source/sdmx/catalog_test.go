@@ -1,7 +1,11 @@
 package sdmx
 
 import (
+	"os"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/verovec/truth-in-stream/backend/internal/domain"
 )
@@ -22,6 +26,9 @@ func TestCuratedSpecsAreWellFormed(t *testing.T) {
 		for _, s := range specs {
 			if s.FlowRef == "" || s.Key == "" || s.Title == "" || s.Unit == "" || s.StartPeriod == "" {
 				t.Errorf("%s spec %q is missing a required field: %+v", name, s.Title, s)
+			}
+			if strings.Contains(s.Key, "..") {
+				t.Errorf("%s spec %q leaves a dimension of its key %q open", name, s.Title, s.Key)
 			}
 			// The default start period must be a period the store can key on.
 			dp := domain.Datapoint{
@@ -58,4 +65,43 @@ func TestEndpointsAreAnonymousSDMXCSV(t *testing.T) {
 			t.Errorf("endpoint missing base url or source name: %+v", ep)
 		}
 	}
+}
+
+// TestCuratedSpecsAnswerLive reads every curated series from the real APIs: only they
+// can tell that a key is refused or that a dataset stopped being updated.
+func TestCuratedSpecsAnswerLive(t *testing.T) {
+	if os.Getenv("TEST_SDMX_LIVE") == "" {
+		t.Skip("set TEST_SDMX_LIVE to check the curated series against the real APIs")
+	}
+	catalogs := []struct {
+		endpoint Endpoint
+		specs    []Spec
+	}{
+		{ECBEndpoint(), ECBSpecs(Window{})},
+		{EurostatEndpoint(), EurostatSpecs(Window{})},
+		{OECDEndpoint(), OECDSpecs(Window{})},
+	}
+	for _, catalog := range catalogs {
+		client := New(catalog.endpoint)
+		for _, spec := range catalog.specs {
+			figures, err := client.Fetch(t.Context(), spec)
+			if err != nil {
+				t.Errorf("%s: %v", spec.Dataset, err)
+				continue
+			}
+			oldest := oldestRecentPeriod(spec)
+			if !slices.ContainsFunc(figures, func(figure domain.Datapoint) bool { return figure.Period >= oldest }) {
+				t.Errorf("%s: no figure since %s among %d", spec.Dataset, oldest, len(figures))
+			}
+		}
+	}
+}
+
+// oldestRecentPeriod allows for the publication delay of a series that is still
+// updated: six months for a monthly one, two years for a yearly one.
+func oldestRecentPeriod(spec Spec) string {
+	if strings.HasPrefix(spec.Key, "M.") || strings.HasSuffix(spec.Key, ".M") {
+		return time.Now().AddDate(0, -6, 0).Format("2006-01")
+	}
+	return time.Now().AddDate(-2, 0, 0).Format("2006")
 }

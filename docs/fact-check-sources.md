@@ -220,14 +220,23 @@ debate — inflation, public debt, unemployment, interest rates.
   becomes a config-plus-secret addition once an operator registers and confirms the
   live OpenAPI spec. Its licence is **Etalab Licence Ouverte v2.0**. IMF is likewise
   excluded until its commercial-reuse terms are cleared.
+- **Replaced HICP datasets:** Eurostat and the ECB froze their inflation datasets at December
+  2025 (`prc_hicp_manr` and `ICP`). French HICP now comes from `prc_hicp_minr` and euro-area HICP
+  from the ECB's `HICP`. Old and new differ by 0.1 point in a few months, and the passages ingested
+  from the old datasets are not removed: a corpus filled before the change holds two passages for
+  each month up to December 2025. Once the new series are ingested, delete the old ones:
+
+  ```sql
+  DELETE FROM evidence_chunks
+  WHERE url LIKE '%/data/prc_hicp_manr/%' OR url LIKE '%/data/ICP/%';
+  ```
+
 - **Series keys:** the SDMX-CSV wire format (parsed by resolving the invariant
-  `TIME_PERIOD`/`OBS_VALUE` columns by header name) is covered by fixtures; the exact
-  curated series keys were verified July 2026 against each portal's DSD and are
-  re-confirmed on the first live dev-account run (a stale key surfaces as an empty
-  series in the run log and is fixed by editing the key in
-  `internal/source/sdmx/catalog.go`). Note: the ECB `ICP` (HICP) dataflow was
-  slated for replacement in Feb 2026, and euro-area HICP is also ingested from
-  Eurostat directly, so inflation evidence is not solely dependent on it.
+  `TIME_PERIOD`/`OBS_VALUE` columns by header name) is covered by fixtures. The curated
+  keys live in `internal/source/sdmx/catalog.go`. A run fails on a refused key, but says
+  nothing when an institution freezes a dataset: the old figures keep coming. So check
+  the keys against the real APIs after a change to the catalog, and from time to time:
+  `TEST_SDMX_LIVE=1 go test -run Live ./internal/source/sdmx/`.
 ## 3c. OpenDataSoft & SSMSI statistics (ingested corpus)
 
 **What it answers:** French social-policy battleground figures — health-system

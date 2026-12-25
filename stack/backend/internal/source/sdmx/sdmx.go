@@ -94,7 +94,7 @@ type Endpoint struct {
 // query stays small and the rendered sentence is unambiguous.
 type Spec struct {
 	// FlowRef is the {flowRef} path segment identifying the dataflow. For ECB it
-	// is a bare dataflow id ("ICP"); for OECD it is the "{agency},{dataflow},
+	// is a bare dataflow id ("HICP"); for OECD it is the "{agency},{dataflow},
 	// {version}" triple ("OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0").
 	FlowRef string
 	// Key is the dot-notation dimension key selecting the series within the

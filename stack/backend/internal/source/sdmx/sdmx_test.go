@@ -85,7 +85,7 @@ func TestFetchParsesECB(t *testing.T) {
 }
 
 func TestFetchParsesOECDWithLabels(t *testing.T) {
-	spec := Spec{FlowRef: "OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0", Key: "FRA...._Z.Y._T.Y_GE15.M", StartPeriod: "2024-01", Title: "Chômage", GeographyLabel: "France", Unit: "%"}
+	spec := Spec{FlowRef: "OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0", Key: "FRA.UNE_LF_M.PT_LF_SUB._Z.Y._T.Y_GE15._Z.M", StartPeriod: "2024-01", Title: "Chômage", GeographyLabel: "France", Unit: "%"}
 	c := newTestClient(t, OECDEndpoint(), func(w http.ResponseWriter, r *http.Request) {
 		if got := r.URL.Query().Get("format"); got != "csvfilewithlabels" {
 			t.Errorf("format = %q, want csvfilewithlabels", got)
