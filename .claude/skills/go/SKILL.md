@@ -98,12 +98,14 @@ All SQL goes through sqlc - hand-written query strings and ORMs are both banned.
 - pgvector gotchas (hard-won, keep): `halfvec` needs a per-**column** override to `pgvector.HalfVector` (not `db_type`) - every new vector column gets one. Use `sqlc.arg(query_embedding)` in both SELECT and ORDER BY so sqlc emits one param and HNSW drives the order (sqlc #3496). Cast distance `(... <=> ...)::float8` to get `float64`, not `interface{}`. Nil `map[string]any` encodes as SQL NULL - coerce to `{}` before insert (`metadata` is NOT NULL). Batch writes use `:batchexec` (pgx `SendBatch`). Register vector types and `SET hnsw.ef_search` in `cfg.AfterConnect`.
 - Migrations: `migrations/000N_*.{up,down}.sql`, applied by golang-migrate (`make migrate-up`; compose runs a one-shot migrate service; prod applies on deploy).
 
-## Transcription (AssemblyAI Universal-3 Pro streaming, via internal/transcribe)
+## Transcription (AssemblyAI Universal-3 Pro streaming or the local transcriber, via internal/transcribe)
 
-AssemblyAI Universal-3 Pro streaming is the SINGLE speech-to-text provider, for both live
+AssemblyAI Universal-3 Pro streaming is the default speech-to-text provider. Setting
+`TRANSCRIPTION_LOCAL_URL` replaces it with the local transcriber (`stack/ml/transcriber`, client in
+`local.go`); there is no other provider toggle. Either one serves both live
 streams and imported videos (uploads, YouTube, bundled samples): every source streams its
 playback audio over the realtime WebSocket and is transcribed and diarized live - there is no
-batch transcript wait. There is NO batch transcriber and NO provider toggle. ElevenLabs Scribe
+batch transcript wait. There is NO batch transcriber. ElevenLabs Scribe
 was removed entirely (its realtime path cannot diarize, and a fact-check must never blend two
 speakers into one verdict). No official Go SDK exists; the direct `coder/websocket` adapter in
 `internal/transcribe` is the sanctioned integration (pinned v1.8.14); community SDKs are banned.
@@ -129,8 +131,9 @@ Verified 2026-06 against assemblyai.com/docs streaming v3:
   interface: `TranscribeStream(ctx, chunks, opts) (<-chan TranscriptEvent, error)`); there is no
   `TranscribeFile` or two-method `Transcriber` interface. `StreamSegmenter` adapts it to the
   service layer's `SegmentStream` port.
-- Key/model/speakers from `config.LoadTranscription` (`TRANSCRIPTION_API_KEY` required,
-  `TRANSCRIPTION_MODEL` default `u3-rt-pro`, optional `TRANSCRIPTION_MAX_SPEAKERS`); fail fast,
+- Key/model/speakers from `config.LoadTranscription` (`TRANSCRIPTION_API_KEY` required without
+  `TRANSCRIPTION_LOCAL_URL`, `TRANSCRIPTION_MODEL` default `u3-rt-pro`, optional
+  `TRANSCRIPTION_MAX_SPEAKERS`); fail fast,
   never log the key. Exactly ONE transcription secret exists across `.env`, docker-compose, and
   Terraform Secrets Manager.
 

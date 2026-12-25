@@ -81,8 +81,8 @@ A live stream (or an imported video) flows through a single streaming pipeline:
   Live audio
      |
      v
-  Speech-to-text          AssemblyAI Universal-3 Pro, diarized realtime WebSocket
-     |
+  Speech-to-text          AssemblyAI Universal-3 Pro, or the local transcriber,
+     |                    over a diarized realtime WebSocket
      v
   Claim detection         a local French classifier gates check-worthy statements;
      |                    the generative gate judges only its uncertainty band
@@ -140,7 +140,7 @@ gathered in an admin-only backoffice.
 | Frontend | Next.js 16 (App Router, React 19, TypeScript, Tailwind v4) | `stack/frontend` |
 | Backend | Go (standard-library `net/http` service) | `stack/backend` |
 | Data | Postgres 16 + `pgvector`, Voyage AI `voyage-4-large` embeddings (1024-dim `halfvec`, HNSW cosine) | `stack/backend` |
-| Speech-to-text | AssemblyAI Universal-3 Pro streaming (the single transcriber) | `stack/backend/internal/transcribe` |
+| Speech-to-text | AssemblyAI Universal-3 Pro streaming, or the [local transcriber](stack/ml/transcriber/README.md) (`make up-local-transcription`, no key) | `stack/backend/internal/transcribe`, `stack/ml/transcriber` |
 | Auth | Keycloak OIDC with `admin`/`guest` roles; the `/api` subtree and live WebSocket are gated on the verified identity | `stack/keycloak` |
 | Infra | Terraform on AWS (`eu-west-3`): CloudFront + WAF over an internal ALB, RDS Postgres 17 + `pgvector`, live at [jeminforme.fr](https://jeminforme.fr) | `stack/terraform` |
 

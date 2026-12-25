@@ -563,13 +563,16 @@ func liveAllowedOrigins(corsOrigin string) []string {
 	return []string{u.Host}
 }
 
-// liveStream builds the AssemblyAI streaming transcriber and adapts it to the
-// live pipeline's segment stream. AssemblyAI Universal-3 Pro is the sole
-// transcription provider: live streams and imported videos alike transcribe
-// over its realtime diarizing WebSocket. The locale biases the spoken language
-// (empty for the default auto-detect, "fr" in French political mode); diarization
-// stays on regardless, since a verdict must never blend two speakers.
+// liveStream builds the streaming transcriber, local or AssemblyAI, and adapts
+// it to the live pipeline's segment stream. Live streams and imported videos
+// alike go through it. The locale biases AssemblyAI's spoken language (empty for
+// the default auto-detect, "fr" in French political mode); both transcribers
+// always diarize, since a verdict must never blend two speakers.
 func liveStream(cfg config.Transcription, locale domain.Locale, logger *slog.Logger) service.SegmentStream {
+	if cfg.LocalURL != "" {
+		local := transcribe.NewLocal(transcribe.LocalConfig{URL: cfg.LocalURL, MaxSpeakers: cfg.MaxSpeakers, Logger: logger})
+		return transcribe.NewStreamSegmenter(local, transcribe.Options{})
+	}
 	client := transcribe.NewAssemblyAI(transcribe.AssemblyAIConfig{
 		APIKey:      cfg.APIKey,
 		Model:       cfg.Model,

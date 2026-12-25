@@ -13,7 +13,8 @@ tuning knobs lives in `stack/backend/internal/config`. The essentials:
 | `DATABASE_URL` | yes (compose sets a dev value) | Postgres + pgvector connection string |
 | `REDIS_URL` | no (compose wires the local `redis` service) | Analysis-cache connection (`redis://` or `rediss://`). Set and reachable -> completed imported/uploaded videos replay instantly; empty, invalid, or unreachable -> silent no-op (normal live pipeline). May carry credentials, so it is never logged |
 | `ANALYSIS_CACHE_TTL` | no (default `24h`) | Lifetime of a cached completed analysis; on expiry the video re-analyses through the live pipeline |
-| `TRANSCRIPTION_API_KEY` | yes (live only) | AssemblyAI key. `u3-rt-pro` streaming is the single transcriber for live streams and imported videos. Not used by the offline demo |
+| `TRANSCRIPTION_API_KEY` | yes (live only), unless `TRANSCRIPTION_LOCAL_URL` is set | AssemblyAI key. `u3-rt-pro` streaming transcribes live streams and imported videos. Not used by the offline demo |
+| `TRANSCRIPTION_LOCAL_URL` | no | Address of the [local transcriber](../stack/ml/transcriber/README.md), used instead of AssemblyAI when set. `make up-local-transcription` sets it |
 | `EMBEDDING_API_KEY` | no for seeding | Voyage `voyage-4-large`. Seeding is offline; needed only for live query embedding, `make refresh-embeddings`, or wiki ingestion |
 | `EMBEDDING_MODEL` | no (default `voyage-4-large`) | Must match between ingest and query (different models = different vector spaces); pinned to 1024 dims. Changing it requires `make refresh-embeddings` |
 | `KEYCLOAK_ISSUER` / `KEYCLOAK_CLIENT_ID` | no (default the local realm) | Keycloak OIDC issuer and authorized party. The `/api` subtree is gated on the verified Keycloak identity in every environment |

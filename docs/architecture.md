@@ -61,7 +61,8 @@ Live streams and imported videos share one streaming path; there is no batch tra
 1. **Audio** reaches the backend over the live WebSocket: an AudioWorklet taps the media element,
    the main thread resamples it to 16 kHz PCM (`src/lib/live/pcm.ts`) and streams it.
 2. **Speech-to-text**: the audio is forwarded to AssemblyAI Universal-3 Pro over its diarizing
-   realtime WebSocket (`TRANSCRIPTION_API_KEY`), the single transcriber.
+   realtime WebSocket (`TRANSCRIPTION_API_KEY`), or to the
+   [local transcriber](../stack/ml/transcriber/README.md) when `TRANSCRIPTION_LOCAL_URL` is set.
 3. **Claim detection**: a check-worthiness gate keeps the factual statements, which are decomposed
    into atomic claims and typed (statistic, voting record, attribution, causal claim).
 4. **Retrieval**: the claim is embedded with Voyage `voyage-4-large` (`input_type=query`) and
@@ -152,7 +153,8 @@ interpolates it. The essentials:
 | Variable | Default | Role |
 |----------|---------|------|
 | `DATABASE_URL` | compose sets a dev value | Postgres + pgvector connection string |
-| `TRANSCRIPTION_API_KEY` | empty | AssemblyAI key, needed only for live analysis |
+| `TRANSCRIPTION_API_KEY` | empty | AssemblyAI key, needed only for live analysis without the local transcriber |
+| `TRANSCRIPTION_LOCAL_URL` | empty | Local transcriber address, used instead of AssemblyAI when set |
 | `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` | empty / `voyage-4-large` | Voyage key and model, needed for live query embedding and ingestion; seeding is offline |
 | `LLM_PROVIDER` and the provider keys | empty | The verifier's LLM (`DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, ...) |
 | `REDIS_URL` / `ANALYSIS_CACHE_TTL` | compose wires `redis` / `24h` | Analysis cache for instant replay |

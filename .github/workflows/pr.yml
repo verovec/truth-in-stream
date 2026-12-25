@@ -215,6 +215,17 @@ jobs:
         with: { python-version: '3.13' }
       - run: python -m unittest discover -s tests -v
         working-directory: stack/ml/checkworthy
+  # Local transcriber: unit-tests its logic with stand-in models. The real ones
+  # are too large for CI (`make transcriber-check` uses them).
+  transcriber-test:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install . && python -m unittest discover -s tests -v
+        working-directory: stack/ml/transcriber
   # Local Keycloak login smoke test. Boots the docker-compose stack (Postgres,
   # backend, frontend, and the local Keycloak importing realm.json), runs the
   # offline seed explicitly (nothing auto-seeds anymore), and runs the

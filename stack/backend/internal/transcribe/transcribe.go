@@ -1,8 +1,8 @@
 // Package transcribe turns streaming audio into ordered, timestamped transcript
-// segments. AssemblyAI Universal-3 Pro streaming is the single speech-to-text
-// provider; its realtime WebSocket emits committed and partial Turn events that
-// the live pipeline surfaces as captions and fact-checks, for live streams and
-// imported videos alike.
+// segments, for live streams and imported videos alike. Two providers are
+// interchangeable: AssemblyAI Universal-3 Pro streaming, and the local
+// transcriber that runs beside the backend. Both emit committed and partial
+// segments that the live pipeline surfaces as captions and fact-checks.
 package transcribe
 
 import "time"

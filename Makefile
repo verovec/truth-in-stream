@@ -86,7 +86,7 @@ ACTION ?= up
 # self-stop the host). Empty by default.
 INGEST_FLAGS ?=
 
-.PHONY: help doctor bootstrap up down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
+.PHONY: help doctor bootstrap up up-local-transcription transcriber-check down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*?## "}{printf "  %-20s %s\n", $$1, $$2}'
@@ -118,11 +118,18 @@ up: ## Bring up the full stack: Postgres+pgvector, migrate, backend, frontend, a
 	@sh scripts/doctor.sh --quiet
 	$(COMPOSE) up --build
 
+up-local-transcription: ## Same as `make up`, but speech is transcribed on this machine instead of by AssemblyAI. No transcription key needed; the first run downloads about 520 MB of models
+	@sh scripts/doctor.sh --quiet
+	TRANSCRIPTION_LOCAL_URL=ws://transcriber:8090 $(COMPOSE) --profile local-transcription up --build
+
+transcriber-check: ## Check the local transcriber on real recordings, without starting the stack
+	$(COMPOSE) --profile local-transcription run --rm --build transcriber python -m unittest discover -s tests
+
 keycloak: ## Bring up only the local Keycloak IdP on :8081, importing stack/keycloak/realm.json (admin/guest roles, guest default, the truth-in-stream-web OIDC client). Part of `make up`; see docs/configuration.md for the issuer and dev credentials
 	$(COMPOSE) up --build keycloak
 
 down: ## Stop the stack, keeping the Postgres volume
-	$(COMPOSE) down --remove-orphans
+	$(COMPOSE) --profile local-transcription down --remove-orphans
 
 reset: ## Soft reset: drop the schema and re-migrate to an empty database (container stays up); run `make seed` for the offline fixtures
 	$(COMPOSE) run --rm migrate -path=/migrations -database "$(COMPOSE_DB)" drop -f
@@ -130,7 +137,7 @@ reset: ## Soft reset: drop the schema and re-migrate to an empty database (conta
 	@echo "reset complete: schema rebuilt empty; run 'make seed' for the offline fixtures"
 
 reset-hard: ## Hard reset: discard the Postgres volume and rebuild everything from scratch; run `make seed` for the offline fixtures
-	$(COMPOSE) down -v --remove-orphans
+	$(COMPOSE) --profile local-transcription down -v --remove-orphans
 	$(COMPOSE) up --build
 	@echo "hard reset complete: fresh volume, migrated empty; run 'make seed' for the offline fixtures"
 

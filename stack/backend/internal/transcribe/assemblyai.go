@@ -15,7 +15,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
-// AssemblyAI Universal-3 Pro streaming is the single diarizing speech-to-text
+// AssemblyAI Universal-3 Pro streaming is the default diarizing speech-to-text
 // provider, for live streams and imported videos alike. Verified 2026-06
 // against assemblyai.com/docs streaming v3: connect to
 // wss://streaming.assemblyai.com/v3/ws with the API key in the Authorization

@@ -28,9 +28,11 @@ import (
 const DefaultEmbeddingModel = "voyage-4-large"
 
 // defaultTranscriptionModel is the AssemblyAI Universal-3 Pro streaming model.
-// AssemblyAI is the sole speech-to-text provider: live streams and imported
-// videos alike are transcribed over its realtime diarizing WebSocket.
 const defaultTranscriptionModel = "u3-rt-pro"
+
+// localTranscriptionModel is the model the local transcriber image ships
+// (stack/ml/transcriber/Dockerfile). It is recorded on stored analyses.
+const localTranscriptionModel = "parakeet-tdt-0.6b-ultra"
 
 // defaultDemoMediaDir is where the server reads and serves the bundled demo
 // clip from, relative to the working directory.
@@ -214,25 +216,37 @@ func LoadEmbedding() (Embedding, error) {
 	return e, nil
 }
 
-// Transcription holds the configuration for the AssemblyAI Universal-3 Pro
-// streaming speech-to-text provider, the single transcriber for both live
-// streams and imported videos. MaxSpeakers, when positive, hints the diarizer
-// at the expected speaker count; zero leaves it provider-default.
+// Transcription holds the configuration of the speech-to-text provider that
+// serves both live streams and imported videos: the local transcriber when
+// LocalURL is set, AssemblyAI (with APIKey) otherwise. MaxSpeakers, when
+// positive, is the expected speaker count: a hint for AssemblyAI, a maximum for
+// the local transcriber. Zero leaves it provider-default.
 type Transcription struct {
+	LocalURL    string
 	APIKey      string
 	Model       string
 	MaxSpeakers int
 }
 
+// localTranscriberURLPattern is the shape of TRANSCRIPTION_LOCAL_URL.
+var localTranscriberURLPattern = regexp.MustCompile(`^wss?://[\w.-]+(:\d+)?$`)
+
 // LoadTranscription reads the transcription configuration from the environment.
-// TRANSCRIPTION_API_KEY is required; TRANSCRIPTION_MODEL defaults to u3-rt-pro;
-// TRANSCRIPTION_MAX_SPEAKERS is optional and must be non-negative.
+// TRANSCRIPTION_LOCAL_URL selects the local transcriber. Without it,
+// TRANSCRIPTION_API_KEY is required and TRANSCRIPTION_MODEL defaults to
+// u3-rt-pro. TRANSCRIPTION_MAX_SPEAKERS is optional and must be non-negative.
 func LoadTranscription() (Transcription, error) {
-	apiKey, err := requireEnv("TRANSCRIPTION_API_KEY")
+	maxSpeakers, err := intEnv("TRANSCRIPTION_MAX_SPEAKERS", 0, 0, math.MaxInt32)
 	if err != nil {
 		return Transcription{}, err
 	}
-	maxSpeakers, err := intEnv("TRANSCRIPTION_MAX_SPEAKERS", 0, 0, math.MaxInt32)
+	if localURL := getenv("TRANSCRIPTION_LOCAL_URL", ""); localURL != "" {
+		if !localTranscriberURLPattern.MatchString(localURL) {
+			return Transcription{}, fmt.Errorf("config: TRANSCRIPTION_LOCAL_URL %q must look like ws://host:port, without a path", localURL)
+		}
+		return Transcription{LocalURL: localURL, Model: localTranscriptionModel, MaxSpeakers: maxSpeakers}, nil
+	}
+	apiKey, err := requireEnv("TRANSCRIPTION_API_KEY")
 	if err != nil {
 		return Transcription{}, err
 	}

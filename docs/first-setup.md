@@ -25,7 +25,8 @@ needs none of this — see the [README quick start](../README.md#quick-start).
   via `SECRETS_DEV_PROFILE` / `SECRETS_PROD_PROFILE`); the database scripts default
   to the same `verovec-*` names and are overridden via `AWS_PROFILE`.
 - Copy `.env.example` to `.env` and fill the real API keys — at minimum
-  `EMBEDDING_API_KEY` (Voyage) and `TRANSCRIPTION_API_KEY` (AssemblyAI). The file is
+  `EMBEDDING_API_KEY` (Voyage) and `TRANSCRIPTION_API_KEY` (AssemblyAI). On your own
+  machine, `make up-local-transcription` works without the latter. The file is
   gitignored and later feeds `make push-secrets`. Clear the demo
   `AUTH_PASSWORD_HASH` the example ships: `push-secrets` pushes every non-empty
   allowlisted key, and with legacy password login off (the default in both

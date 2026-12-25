@@ -94,7 +94,7 @@ the local Docker stack. Steps 1-9 are the operator's; the repository's unit gate
 run on every PR) cover the underlying status codes, lifecycle transitions, hydration, and export
 formatting without live infrastructure.
 
-Prerequisites: `.env` carries `TRANSCRIPTION_API_KEY` and the LLM key for whatever fact-check path
+Prerequisites: `.env` carries `TRANSCRIPTION_API_KEY` (unless the local transcriber runs) and the LLM key for whatever fact-check path
 you run (see [Configuration](configuration.md#llm-provider-and-the-fact-check-verify-path));
 `make up` has the stack running and you are signed in as `admin` / `test1234`.
 

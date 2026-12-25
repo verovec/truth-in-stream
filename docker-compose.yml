@@ -868,11 +868,14 @@ services:
       # bounds the cached-analysis lifetime (default 24h). REDIS_URL is never logged.
       REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
       ANALYSIS_CACHE_TTL: "${ANALYSIS_CACHE_TTL:-}"
-      # AssemblyAI API key from the root .env (see .env.example); the sole
-      # transcriber (Universal-3 Pro streaming) for both live streams and
-      # imported videos. The server fails fast if unset. Optional tuning falls
-      # back to the binary defaults when empty: TRANSCRIPTION_MODEL (u3-rt-pro)
-      # and TRANSCRIPTION_MAX_SPEAKERS (provider-decided).
+      # Speech-to-text for both live streams and imported videos. When
+      # TRANSCRIPTION_LOCAL_URL is set (`make up-local-transcription` does it),
+      # the transcriber service below is used and no key is needed. Otherwise it
+      # is AssemblyAI, and the server fails fast without TRANSCRIPTION_API_KEY.
+      # Optional tuning falls back to the binary defaults when empty:
+      # TRANSCRIPTION_MODEL (AssemblyAI only, u3-rt-pro) and
+      # TRANSCRIPTION_MAX_SPEAKERS (provider-decided).
+      TRANSCRIPTION_LOCAL_URL: "${TRANSCRIPTION_LOCAL_URL:-}"
       TRANSCRIPTION_API_KEY: "${TRANSCRIPTION_API_KEY:-}"
       TRANSCRIPTION_MODEL: "${TRANSCRIPTION_MODEL:-}"
       TRANSCRIPTION_MAX_SPEAKERS: "${TRANSCRIPTION_MAX_SPEAKERS:-}"
@@ -1209,6 +1212,27 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+      transcriber:
+        condition: service_healthy
+        required: false  # Only started with the local-transcription profile.
+
+  # Local speech-to-text (stack/ml/transcriber): runs on the CPU, needs no
+  # account, and is reachable only by the other services. Opt-in, because its
+  # first build downloads large models.
+  transcriber:
+    profiles: ["local-transcription"]
+    build:
+      context: ./stack/ml/transcriber
+    init: true  # Forwards the stop signal, so that `make down` does not wait.
+    environment:
+      TRANSCRIBER_THREADS: "${TRANSCRIBER_THREADS:-}"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
 
   frontend:
     image: node:24-alpine
