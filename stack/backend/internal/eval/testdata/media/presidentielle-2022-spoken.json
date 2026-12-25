@@ -1,0 +1,325 @@
+{
+  "_about": "Sentences of the debate as spoken, quoted from the official transcript (vie-publique.fr, speech 285127). statement_id names the statement of presidentielle-2022.json the sentence voices, empty for a sentence the media did not check. app_claims are the claims the app's own decomposition (Claude Haiku) drew from each sentence taken alone, their words kept as they came out in December 2026; it found nothing to check in the sentences without any. Their own statement_id, set by hand, names the statement the claim repeats, empty when it says something else.",
+  "sentences": [
+    {
+      "statement_id": "inflation-croissance",
+      "speaker": "Marine Le Pen",
+      "text": "Donc il y a un point de différence, et donc ça s'appliquera."
+    },
+    {
+      "statement_id": "vote-bouclier-energetique",
+      "speaker": "Emmanuel Macron",
+      "text": "parce que vous avez voté contre ce bouclier énergétique."
+    },
+    {
+      "statement_id": "pouvoir-achat-hausse",
+      "speaker": "Emmanuel Macron",
+      "text": "sous ce quinquennat le pouvoir d'achat, en particulier de tous les Français."
+    },
+    {
+      "statement_id": "tva-energie",
+      "speaker": "Marine Le Pen",
+      "text": "la tva sur l'énergie, l'ensemble de l'énergie de 20 à 5,5 %.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Marine Le Pen propose de ramener la TVA sur l'ensemble de l'énergie de 20 % à 5,5 %.",
+          "quote": "l'ensemble de l'énergie de 20 à 5,5 %"
+        }
+      ]
+    },
+    {
+      "statement_id": "400000-pauvres",
+      "speaker": "Marine Le Pen",
+      "text": "400 milles pauvres supplémentaires sous votre quinquennat.",
+      "app_claims": [
+        {
+          "statement_id": "400000-pauvres",
+          "text": "Sous le quinquennat auquel Marine Le Pen s'adresse, le nombre de pauvres a augmenté de 400 000 personnes.",
+          "quote": "400 milles pauvres supplémentaires"
+        }
+      ]
+    },
+    {
+      "statement_id": "chomage-jamais-baisse",
+      "speaker": "Marine Le Pen",
+      "text": "vous n'avez pas particulièrement fait baisser les chiffres du chômage.",
+      "app_claims": [
+        {
+          "statement_id": "chomage-jamais-baisse",
+          "text": "Les chiffres du chômage n'ont pas particulièrement baissé pendant le mandat de la personne à qui Marine Le Pen s'adresse.",
+          "quote": "n'avez pas particulièrement fait baisser les chiffres du chômage"
+        }
+      ]
+    },
+    {
+      "statement_id": "emplois-retrouves",
+      "speaker": "Emmanuel Macron",
+      "text": "1 million 200 000 Françaises et Français qui ont retrouvé un travail."
+    },
+    {
+      "statement_id": "emplois-industriels",
+      "speaker": "Marine Le Pen",
+      "text": "14 500, pardon, emplois industriels perdus sous votre quinquennat.",
+      "app_claims": [
+        {
+          "statement_id": "emplois-industriels",
+          "text": "Environ 14 500 emplois industriels ont été perdus pendant le quinquennat de l'interlocuteur de Marine Le Pen.",
+          "quote": "14 500, pardon, emplois industriels perdus"
+        }
+      ]
+    },
+    {
+      "statement_id": "indexation-retraites",
+      "speaker": "Marine Le Pen",
+      "text": "l'indexation des retraites qui n'a pas été"
+    },
+    {
+      "statement_id": "positions-ukraine",
+      "speaker": "Emmanuel Macron",
+      "text": "je prends note des positions de Madame Le Pen qui ne correspondent pas aux positions que votre parti"
+    },
+    {
+      "statement_id": "pret-banque-russe",
+      "speaker": "Emmanuel Macron",
+      "text": "vous avez contracté un prêt en 2015 auprès d'une banque russe.",
+      "app_claims": [
+        {
+          "statement_id": "pret-banque-russe",
+          "text": "La personne à qui Emmanuel Macron s'adresse a contracté un prêt en 2015 auprès d'une banque russe.",
+          "quote": "contracté un prêt en 2015 auprès d'une banque russe"
+        }
+      ]
+    },
+    {
+      "statement_id": "embargo-petrole-russe",
+      "speaker": "Marine Le Pen",
+      "text": "le blocage de l'importation du gaz et du pétrole russe."
+    },
+    {
+      "statement_id": "annexion-crimee",
+      "speaker": "Emmanuel Macron",
+      "text": "à reconnaître le résultat de l'annexion de la Crimée."
+    },
+    {
+      "statement_id": "dette-600-milliards",
+      "speaker": "Marine Le Pen",
+      "text": "600 milliards d'euros de dette supplémentaire en cinq ans dont deux tiers n'ont rien à voir avec le covid.",
+      "app_claims": [
+        {
+          "statement_id": "dette-600-milliards",
+          "text": "La dette publique a augmenté de 600 milliards d'euros supplémentaires en cinq ans.",
+          "quote": "600 milliards d'euros de dette supplémentaire en cinq ans"
+        },
+        {
+          "statement_id": "",
+          "text": "Les deux tiers de cette dette supplémentaire n'ont aucun lien avec la crise du covid.",
+          "quote": "deux tiers n'ont rien à voir avec le covid"
+        }
+      ]
+    },
+    {
+      "statement_id": "taxe-carbone",
+      "speaker": "Marine Le Pen",
+      "text": "le choix de mettre en place la taxe carbone qui a aggravé le prix de l'essence.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "La taxe carbone a fait augmenter le prix de l'essence.",
+          "quote": "a aggravé le prix de l'essence"
+        }
+      ]
+    },
+    {
+      "statement_id": "travailleurs-detaches",
+      "speaker": "Emmanuel Macron",
+      "text": "Il y a environ 500 000 tâches qui correspond environ à 50 000 travailleurs détachés.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Il y a environ 500 000 tâches.",
+          "quote": "environ 500 000 tâches"
+        },
+        {
+          "statement_id": "travailleurs-detaches",
+          "text": "Environ 500 000 tâches correspondent à environ 50 000 travailleurs détachés.",
+          "quote": "environ à 50 000 travailleurs détachés"
+        }
+      ]
+    },
+    {
+      "statement_id": "voile-seul-pays",
+      "speaker": "Emmanuel Macron",
+      "text": "Vous voulez faire de la France le premier pays au monde qui interdirait le voile sur la voie publique.",
+      "app_claims": [
+        {
+          "statement_id": "voile-seul-pays",
+          "text": "Les interlocuteurs d'Emmanuel Macron veulent faire de la France le premier pays au monde à interdire le voile sur la voie publique.",
+          "quote": "premier pays au monde qui interdirait le voile sur la voie publique"
+        }
+      ]
+    },
+    {
+      "statement_id": "rythme-emissions",
+      "speaker": "Emmanuel Macron",
+      "text": "On a doublé le rythme de réduction de gaz à effet de serre durant ce quinquennat",
+      "app_claims": [
+        {
+          "statement_id": "rythme-emissions",
+          "text": "Pendant le quinquennat d'Emmanuel Macron, le rythme de réduction des émissions de gaz à effet de serre a été doublé.",
+          "quote": "doublé le rythme de réduction de gaz à effet de serre"
+        }
+      ]
+    },
+    {
+      "statement_id": "libre-echange-emissions",
+      "speaker": "Marine Le Pen",
+      "text": "c'est le modèle économique fondé sur le libre échange qui est responsable d'une grande partie de l'émission",
+      "app_claims": [
+        {
+          "statement_id": "libre-echange-emissions",
+          "text": "Marine Le Pen affirme que le modèle économique fondé sur le libre-échange est responsable d'une grande partie de l'émission (de gaz à effet de serre).",
+          "quote": "le modèle économique fondé sur le libre échange qui est responsable d'une grande partie de l'émission"
+        }
+      ]
+    },
+    {
+      "statement_id": "climatosceptique",
+      "speaker": "Emmanuel Macron",
+      "text": "Vous êtes climatosceptique."
+    },
+    {
+      "statement_id": "soignants-licencies",
+      "speaker": "Marine Le Pen",
+      "text": "vous avez en effet licencié 15 000 soignants",
+      "app_claims": [
+        {
+          "statement_id": "soignants-licencies",
+          "text": "Le destinataire de la phrase (« vous ») a licencié 15 000 soignants.",
+          "quote": "licencié 15 000 soignants"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Marine Le Pen",
+      "text": "les chômeurs A, B, C étaient 5,5 millions quand vous avez été élus. Ils sont 5,4 millions.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Le nombre de chômeurs de catégories A, B et C était de 5,5 millions au moment où le destinataire de la phrase a été élu.",
+          "quote": "étaient 5,5 millions"
+        },
+        {
+          "statement_id": "",
+          "text": "Le nombre de chômeurs de catégories A, B et C est de 5,4 millions au moment de l'énoncé.",
+          "quote": "Ils sont 5,4 millions"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Marine Le Pen",
+      "text": "la retraite à 65 ans c'est une injustice absolument insupportable, M. Macron."
+    },
+    {
+      "statement_id": "",
+      "speaker": "Marine Le Pen",
+      "text": "il y a 9 millions 800 000 pauvres au moment où nous nous parlons.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Il y a 9 millions 800 000 pauvres en France au moment où Marine Le Pen parle.",
+          "quote": "9 millions 800 000 pauvres"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Marine Le Pen",
+      "text": "Vous avez envisagé de fermer 14 réacteurs nucléaires.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Marine Le Pen affirme que son interlocuteur a envisagé de fermer 14 réacteurs nucléaires.",
+          "quote": "envisagé de fermer 14 réacteurs nucléaires"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Marine Le Pen",
+      "text": "le choix d'une énergie décarbonée qu'est le nucléaire."
+    },
+    {
+      "statement_id": "",
+      "speaker": "Marine Le Pen",
+      "text": "vous avez fait le choix de l'éolien, des éoliennes, pardon et du solaire.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Le gouvernement a fait le choix de l'éolien.",
+          "quote": "fait le choix de l'éolien"
+        },
+        {
+          "statement_id": "",
+          "text": "Le gouvernement a fait le choix du solaire.",
+          "quote": "du solaire"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Emmanuel Macron",
+      "text": "baissé le chômage qui est passé de 9,6 à 7,4 %.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Le taux de chômage en France est passé de 9,6 % à 7,4 %.",
+          "quote": "passé de 9,6 à 7,4 %"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Emmanuel Macron",
+      "text": "Les 600 milliards d'euros de dettes, c'est 200 milliards de la partie de l'État",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "La dette totale s'élève à 600 milliards d'euros.",
+          "quote": "600 milliards d'euros de dettes"
+        },
+        {
+          "statement_id": "",
+          "text": "Sur ces 600 milliards d'euros de dettes, 200 milliards d'euros relèvent de la partie de l'État.",
+          "quote": "200 milliards de la partie de l'État"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Emmanuel Macron",
+      "text": "Personne n'a jamais compté les catégories B et C",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Personne n'a jamais compté les catégories B et C de la fonction publique.",
+          "quote": "Personne n'a jamais compté les catégories B et C"
+        }
+      ]
+    },
+    {
+      "statement_id": "",
+      "speaker": "Emmanuel Macron",
+      "text": "je propose 50 000 postes d'infirmiers-infirmières, aide-soignants, aide-soignantes.",
+      "app_claims": [
+        {
+          "statement_id": "",
+          "text": "Emmanuel Macron propose la création de 50 000 postes d'infirmiers, infirmières, aide-soignants et aide-soignantes.",
+          "quote": "50 000 postes"
+        }
+      ]
+    }
+  ]
+}

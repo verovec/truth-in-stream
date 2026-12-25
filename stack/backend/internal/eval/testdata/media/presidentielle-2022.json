@@ -1,0 +1,408 @@
+{
+  "_about": "Every statement of the debate that AFP Factuel and RTBF checked and rated, none left out. AFP's paragraph on cutting fuel VAT is absent because it carries no rating. A statement is the outlet's own quote, completed from its article when the quote alone does not say what was checked. rating is the outlet's wording. Collected 2026-12-23.",
+  "debate": "Débat Macron - Le Pen, second tour de l'élection présidentielle",
+  "date": "2022-04-20",
+  "statements": [
+    {
+      "id": "inflation-croissance",
+      "speaker": "Marine Le Pen",
+      "text": "L'inflation est supérieure d'un point à la croissance",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "vote-bouclier-energetique",
+      "speaker": "Emmanuel Macron",
+      "text": "Vous aviez voté contre ce bouclier énergétique !",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "vrai"
+        }
+      ]
+    },
+    {
+      "id": "pouvoir-achat-hausse",
+      "speaker": "Emmanuel Macron",
+      "text": "Le pouvoir d'achat des Français a augmenté",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "tva-energie",
+      "speaker": "Marine Le Pen",
+      "text": "Il est possible de baisser de manière pérenne la TVA sur l'énergie, carburants compris, de 20% à 5,5%",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt faux"
+        }
+      ]
+    },
+    {
+      "id": "400000-pauvres",
+      "speaker": "Marine Le Pen",
+      "text": "Il y a 400.000 pauvres supplémentaires sous votre quinquennat.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "chomage-jamais-baisse",
+      "speaker": "Marine Le Pen",
+      "text": "Vous n'avez jamais fait baisser le chômage.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "emplois-retrouves",
+      "speaker": "Emmanuel Macron",
+      "text": "C'est 1,2 million de Françaises et Français qui ont retrouvé un travail.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "vrai"
+        }
+      ]
+    },
+    {
+      "id": "chomage-chiffres-contestes",
+      "speaker": "Marine Le Pen",
+      "text": "Les chiffres du chômage du BIT sont extrêmement contestés",
+      "checks": [
+        {
+          "outlet": "AFP Factuel",
+          "url": "https://factuel.afp.com/doc.afp.com.328N4MJ",
+          "rating": "une question de définition"
+        }
+      ]
+    },
+    {
+      "id": "emplois-industriels",
+      "speaker": "Marine Le Pen",
+      "text": "Vous avez perdu 14.500 emplois industriels sous le quinquennat",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "inactivite-62-ans",
+      "speaker": "Marine Le Pen",
+      "text": "A 62 ans et 8 mois, les gens sont déjà la moitié à être en inactivité",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "indexation-retraites",
+      "speaker": "Marine Le Pen",
+      "text": "L'indexation des retraites n'a pas été respectée",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "positions-ukraine",
+      "speaker": "Emmanuel Macron",
+      "text": "Vos positions ne correspondent pas aux positions que votre parti et vos parlementaires défendent",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "eurodeputes-aide-ukraine",
+      "speaker": "Emmanuel Macron",
+      "text": "Les eurodéputés RN se sont opposés à l'aide financière à l'Ukraine",
+      "checks": [
+        {
+          "outlet": "AFP Factuel",
+          "url": "https://factuel.afp.com/doc.afp.com.328N4MJ",
+          "rating": "vrai"
+        }
+      ]
+    },
+    {
+      "id": "pret-banque-russe",
+      "speaker": "Emmanuel Macron",
+      "text": "Vous avez contracté un prêt en 2015 auprès d'une banque russe",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "vrai"
+        }
+      ]
+    },
+    {
+      "id": "embargo-petrole-russe",
+      "speaker": "Marine Le Pen",
+      "text": "On nous annonce d'ailleurs qu'un embargo sur le pétrole russe serait négocié",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "invérifiable"
+        }
+      ]
+    },
+    {
+      "id": "annexion-crimee",
+      "speaker": "Emmanuel Macron",
+      "text": "Vous avez été l'une des premières à reconnaître l'annexion de la Crimée",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "dette-600-milliards",
+      "speaker": "Marine Le Pen",
+      "text": "Vous êtes le président qui a créé 600 milliards de dette supplémentaire en cinq ans",
+      "checks": [
+        {
+          "outlet": "AFP Factuel",
+          "url": "https://factuel.afp.com/doc.afp.com.328N4MJ",
+          "rating": "plutôt vrai"
+        },
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "en partie vrai"
+        }
+      ]
+    },
+    {
+      "id": "taxe-carbone",
+      "speaker": "Marine Le Pen",
+      "text": "Vous avez fait le choix de mettre en place la taxe carbone",
+      "checks": [
+        {
+          "outlet": "AFP Factuel",
+          "url": "https://factuel.afp.com/doc.afp.com.328N4MJ",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "travailleurs-detaches",
+      "speaker": "Emmanuel Macron",
+      "text": "Il y a environ 50.000 travailleurs détachés en France",
+      "checks": [
+        {
+          "outlet": "AFP Factuel",
+          "url": "https://factuel.afp.com/doc.afp.com.328N4MJ",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "policiers-gendarmes",
+      "speaker": "Emmanuel Macron",
+      "text": "J'ai créé 10.000 postes de policiers et de gendarmes",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "violences-intrafamiliales",
+      "speaker": "Emmanuel Macron",
+      "text": "Les violences intrafamiliales représentent 80% de l'augmentation des violences",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "oqtf-10-pourcent",
+      "speaker": "Marine Le Pen",
+      "text": "Il n'y a que 10% d'exécution des obligations de quitter le territoire.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "voile-seul-pays",
+      "speaker": "Emmanuel Macron",
+      "text": "La France deviendrait le seul pays à interdire le voile dans la rue",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "vrai"
+        }
+      ]
+    },
+    {
+      "id": "rythme-emissions",
+      "speaker": "Emmanuel Macron",
+      "text": "On a doublé le rythme de réduction des émissions de gaz à effet de serre sur ce quinquennat",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt faux"
+        }
+      ]
+    },
+    {
+      "id": "libre-echange-emissions",
+      "speaker": "Marine Le Pen",
+      "text": "C'est le modèle économique fondé sur le libre-échange qui est responsable d'une grande partie de l'émission",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "climatosceptique",
+      "speaker": "Emmanuel Macron",
+      "text": "Vous êtes climatosceptique",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "nucleaire-revirement",
+      "speaker": "Marine Le Pen",
+      "text": "À propos de l'énergie nucléaire, vous dites que vous vous êtes trompés",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt vrai"
+        }
+      ]
+    },
+    {
+      "id": "eoliennes-touquet",
+      "speaker": "Marine Le Pen",
+      "text": "Je crois que vous voulez mettre des éoliennes sur toutes les côtes, sauf en face du Touquet.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "maths-bac",
+      "speaker": "Marine Le Pen",
+      "text": "Les maths jusqu'au bac, vous les avez supprimées puis rétablies.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "vrai"
+        }
+      ]
+    },
+    {
+      "id": "salaire-professeurs",
+      "speaker": "Marine Le Pen",
+      "text": "La réforme que vous proposez est une réforme qui consiste à payer les professeurs en fonction des résultats de leurs élèves.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "faux"
+        }
+      ]
+    },
+    {
+      "id": "fermeture-classes",
+      "speaker": "Emmanuel Macron",
+      "text": "Nous avons mis fin à la fermeture des classes sans l'accord du maire en milieu rural",
+      "checks": [
+        {
+          "outlet": "AFP Factuel",
+          "url": "https://factuel.afp.com/doc.afp.com.328N4MJ",
+          "rating": "à nuancer"
+        }
+      ]
+    },
+    {
+      "id": "proportionnelle",
+      "speaker": "Marine Le Pen",
+      "text": "Vous auriez parfaitement pu faire passer cette proportionnelle. Vous avez fait le choix de ne pas le faire.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "vrai"
+        }
+      ]
+    },
+    {
+      "id": "soignants-licencies",
+      "speaker": "Marine Le Pen",
+      "text": "Vous avez licencié 15.000 soignants.",
+      "checks": [
+        {
+          "outlet": "RTBF",
+          "url": "https://www.rtbf.be/article/presidentielle-2022-le-vrai-du-faux-des-affirmations-des-candidats-lors-du-debat-macron-le-pen-10978340",
+          "rating": "plutôt faux"
+        }
+      ]
+    }
+  ]
+}

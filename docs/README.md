@@ -13,6 +13,7 @@
 | Fact-check evidence sources and how each one produces a verdict | [`fact-check-sources.md`](fact-check-sources.md) |
 | Embedding-model migration runbook | [`embedding-model-migration.md`](embedding-model-migration.md) |
 | Datastore scale benchmark verdict | [`datastore-scale-benchmark.md`](datastore-scale-benchmark.md) |
+| Accuracy against published fact-checks: the app's verdicts on a real debate compared with the media's | [`media-accuracy.md`](media-accuracy.md) |
 | Vector-first defaults: local models decide the clear cases, the LLM the grey zones | [`vector-first-defaults.md`](vector-first-defaults.md) |
 | Video pre-analysis: durable one-shot fact-check, analysed playback, claim timeline | [`video-preanalysis.md`](video-preanalysis.md) |
 | Speaker naming: who the diarized voices are, signals, operator corrections | [`speaker-naming.md`](speaker-naming.md) |

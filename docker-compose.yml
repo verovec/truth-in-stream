@@ -859,6 +859,8 @@ services:
       target: dev
     working_dir: /app
     environment:
+      # Evidence detail behind each verdict, for admins only; make media-check needs it.
+      DEBUG_FACT_CHECK: "${DEBUG_FACT_CHECK:-false}"
       PORT: "8080"
       # Dev-only credentials; production DATABASE_URL comes from Secrets Manager.
       DATABASE_URL: "postgres://postgres:dev@postgres:5432/truthinstream?sslmode=disable"

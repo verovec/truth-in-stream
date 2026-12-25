@@ -485,6 +485,7 @@ make fleet-down
 | `make scrutins-crawl` / `make scrutins-workers` | Voting-record producer / consumers (`scrutins.votes`). |
 | `make evidence-retention` | Per-source retention sweep (dry-run by default; `-apply` deletes). |
 | `make eval` | Offline French political retrieval eval gate (recall@1/@3 vs the reviewed baseline). |
+| `make media-check` | Offline comparison of a real debate's verdicts with published fact-checks ([details](media-accuracy.md)). |
 | `make pipeline-health` | Read-only end-to-end health snapshot (local + cloud). |
 | `make bench-datastore` | Datastore scale benchmark (throwaway pgvector; never touches the app DB). |
 

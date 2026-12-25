@@ -21,6 +21,9 @@ baseline (`testdata/baseline.json`):
 Both run with no network model API and no database. The golden passages are the
 seeded corpus; the recorded verdicts make the verify path deterministic.
 
+How often the app agrees with fact-checks published on a real debate is a separate,
+informational measure: `make media-check`, see `docs/media-accuracy.md`.
+
 ## The one command
 
 ```

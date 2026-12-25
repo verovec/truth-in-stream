@@ -86,7 +86,7 @@ ACTION ?= up
 # self-stop the host). Empty by default.
 INGEST_FLAGS ?=
 
-.PHONY: help doctor bootstrap up down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
+.PHONY: help doctor bootstrap up down reset reset-hard backup restore db-tunnel db-push seed seed-claims seed-wiki seed-videos stats-ingest refresh-embeddings fleet-up fleet-down wiki-populate wiki-update wiki-cluster wiki-verify evidence-retention reingest bench-datastore eval media-check crawl crawl-workers factcheck-crawl factcheck-workers scrutins-crawl scrutins-workers prime keycloak migrate logs ps digest tf-main-account-plan tf-main-account-apply push-secrets crawler consumer pipeline-health insee-idempotency-check secret-scan install-hooks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*?## "}{printf "  %-20s %s\n", $$1, $$2}'
@@ -208,6 +208,9 @@ bench-datastore: ## Run the datastore scale benchmark (VER-173): spin a throwawa
 
 eval: ## Run the French political retrieval eval gate (VER-191): score the deterministic lexical retrieval oracle's recall@1/recall@3 per category over the committed golden set and print pass/fail against the reviewed baseline (stack/backend/internal/eval/testdata/baseline.json). Fully offline - no model API, no database, no Docker. Exits non-zero on a recall regression. Needs the Go toolchain (override with GO=). The two-axis verdict accuracy gate runs alongside as `go test ./internal/eval/...`; see stack/backend/internal/eval/README.md
 	cd stack/backend && $(GO) run ./cmd/eval
+
+media-check: ## Compare the app's verdicts on a real debate with published media fact-checks. ANALYSIS=<saved GET /api/videos/{id}/analysis>, optional PAIRS= and REFERENCE=, all absolute paths. Offline; see docs/media-accuracy.md
+	cd stack/backend && $(GO) run ./cmd/mediacheck -analysis "$(or $(ANALYSIS),$(error media-check needs ANALYSIS=<absolute path of a saved analysis>))" $(if $(PAIRS),-pairs "$(PAIRS)") $(if $(REFERENCE),-reference "$(REFERENCE)")
 
 crawl-workers: ## Start N category-crawl consumers that drain the crawl queue into live evidence_chunks (CRAWLWORKER_REPLICAS=2, overridable). Run `make crawl` afterwards to fill the queue; the running fleet drains it. Paid worker, opt-in (wiki profile)
 	$(COMPOSE) --profile wiki up --scale crawlworker=$(CRAWLWORKER_REPLICAS) rabbitmq crawlworker
