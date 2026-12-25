@@ -6,6 +6,7 @@ import { SpeakerNamesProvider } from "@/components/live/speaker-names";
 import { TranscriptDisplayProvider } from "@/components/live/transcript-display";
 import { PlaybackProvider } from "@/components/playback/playback-provider";
 import { VideoPlayer } from "@/components/playback/video-player";
+import { useClaimCorrections } from "@/hooks/use-claim-corrections";
 import { useVideoAnalysis } from "@/hooks/use-video-analysis";
 import { useVideoSpeakers } from "@/hooks/use-video-speakers";
 import { getVideo, type LibraryVideo, type PlayableVideo } from "@/lib/video/api";
@@ -31,6 +32,7 @@ import type { AudioCaptureFactory, LiveSocketFactory } from "@/lib/live/ports";
 import { formatTemplate } from "@/lib/i18n/text";
 import { useAppI18n } from "@/components/i18n/app-i18n";
 import { AnalysisControl } from "./analysis-control";
+import { ClaimCorrectionsPanel } from "./claim-corrections-panel";
 import { ClaimTimelineStrip } from "./claim-timeline-strip";
 import { LiveFactCheckPanel } from "./live-fact-check-panel";
 import { LiveSpeakerCredibility } from "./live-speaker-credibility";
@@ -231,6 +233,14 @@ export function LibraryExperience({
     [naming.speakers],
   );
 
+  // Verdicts can be corrected by an admin on a finished analysis only: while a
+  // new run is replacing it, a correction would not show.
+  const correctableVideoId =
+    role === "admin" && selectedVideo?.analysisStatus === "complete"
+      ? selectedVideo.id
+      : null;
+  const claimCorrections = useClaimCorrections(correctableVideoId, track.reload);
+
   // Keyed on selectedId (a stable string), not the selectedVideo object, so
   // rebuilding the videos array does not re-fetch and flicker the currently-
   // playing video. Also keyed on the selected video's status so a row that
@@ -313,6 +323,12 @@ export function LibraryExperience({
                   {track.frames !== null ? (
                     <SpeakerNamingPanel role={role} naming={naming} />
                   ) : null}
+                  {claimCorrections !== null && track.frames !== null ? (
+                    <ClaimCorrectionsPanel
+                      corrections={track.corrections}
+                      withdraw={claimCorrections.withdraw}
+                    />
+                  ) : null}
                   <section className="flex flex-col gap-3">
                     {nowPlayingTitle ? (
                       <h2 className="font-display text-xl font-semibold tracking-tight text-ink dark:text-paper">
@@ -332,7 +348,10 @@ export function LibraryExperience({
                   </section>
                 </div>
                 {active.status === "ready" ? (
-                  <LiveFactCheckPanel key={active.playable.id} />
+                  <LiveFactCheckPanel
+                    key={active.playable.id}
+                    onCorrectClaim={claimCorrections?.correct}
+                  />
                 ) : (
                   <FactCheckPlaceholder />
                 )}

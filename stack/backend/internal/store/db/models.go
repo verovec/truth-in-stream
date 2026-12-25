@@ -43,6 +43,16 @@ type ClaimCheck struct {
 	LatencyMs             int64
 }
 
+type ClaimCorrection struct {
+	VideoID   uuid.UUID
+	ClaimKey  string
+	ClaimText string
+	Verdict   string
+	Reason    string
+	SourceUrl string
+	CreatedAt pgtype.Timestamptz
+}
+
 type Document struct {
 	ID                 uuid.UUID
 	Title              string

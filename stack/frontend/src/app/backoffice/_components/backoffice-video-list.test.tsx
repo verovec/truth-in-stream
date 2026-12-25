@@ -40,6 +40,7 @@ function detail(over: Partial<VideoAnalysis> = {}): VideoAnalysis {
     counters: null,
     frames: null,
     speakers: [],
+    corrections: [],
     ...over,
   };
 }

@@ -138,6 +138,43 @@ describe("getVideoAnalysis", () => {
     ]);
   });
 
+  test("reads the human corrections an admin receives, and none otherwise", async () => {
+    const analysisRoute = (...bodies: object[]) => ({
+      match: (url: string) => url.endsWith("/api/videos/vid-1/analysis"),
+      responses: bodies.map((body) => json(200, body)),
+    });
+    stubBackend([
+      analysisRoute(
+        {
+          analysis_status: "complete",
+          corrections: [
+            {
+              claim_key: "abc",
+              claim_text: "a claim",
+              verdict: "disputed",
+              reason: "wrong year",
+              source_url: "https://insee.fr/x",
+              applied: false,
+            },
+          ],
+        },
+        { analysis_status: "complete" },
+      ),
+    ]);
+
+    expect((await getVideoAnalysis("vid-1")).corrections).toEqual([
+      {
+        claimKey: "abc",
+        claimText: "a claim",
+        verdict: "disputed",
+        reason: "wrong year",
+        sourceUrl: "https://insee.fr/x",
+        applied: false,
+      },
+    ]);
+    expect((await getVideoAnalysis("vid-1")).corrections).toEqual([]);
+  });
+
   test("keeps frames null when the response carries none (analysing poll or degraded result)", async () => {
     stubBackend([
       {

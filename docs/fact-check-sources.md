@@ -660,7 +660,7 @@ Each per-claim result frame (`claimResultFrame` in `handler/live.go`, mirrored b
 |-------|---------|
 | `verdict` / `literal` / `flags` | the judgment |
 | `confidence`, `basis` (`evidence` vs `knowledge`), `rationale` | how sure / why |
-| `source` | **origin of the verdict**: `curated` (borrowed from DB) vs `verified` (LLM reasoned). NOTE: this is *not* the evidence provider. |
+| `source` | **origin of the verdict**: `curated` (borrowed from DB), `verified` (LLM reasoned) or `human` ([corrected by an admin](claim-correction.md)). NOTE: this is *not* the evidence provider. |
 | `matches[]` | the cited evidence, each with an `evidence_id`, plus Wikipedia `article` (title+URL) or curated `sources` |
 
 So the raw provenance is **already on the wire** — the evidence provider is

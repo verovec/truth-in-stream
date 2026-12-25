@@ -233,6 +233,19 @@ describe("SpeakerSheet", () => {
     ).toBeInTheDocument();
   });
 
+  test("marks the statements a human corrected, and only those", () => {
+    render(
+      <SpeakerSheet
+        speaker={recapSpeaker({
+          disputed: [statement({ corrected: true })],
+          credible: [statement({ claimId: "c2", verdict: "credible" })],
+        })}
+      />,
+    );
+    const mark = screen.getByText(t.sheet.corrected);
+    expect(mark.closest("li")).toHaveTextContent(fr.app.claims.verdicts.disputed);
+  });
+
   test("an unnamed speaker appears under its letter, with no name provenance", () => {
     render(<SpeakerSheet speaker={recapSpeaker({ label: "B", name: "" })} />);
     expect(

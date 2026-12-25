@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { SegmentMatch } from "@/lib/fact-check/api";
 import { formatTemplate } from "@/lib/i18n/text";
-import type { LiveClaim } from "@/lib/live/claims";
+import type { LiveClaim, PipelineVerdict } from "@/lib/live/claims";
 import type { ClaimVerdict, VerdictSource } from "@/lib/live/frames";
 import { useAppI18n } from "@/components/i18n/app-i18n";
 import { SOURCE_LINK_CLASS } from "./live-row-classes";
@@ -25,11 +25,13 @@ const VERDICT_STYLES: Record<ClaimVerdict, string> = {
 // Source chips distinguish a verdict borrowed from a curated near-match
 // (instant, no model) from one the evidence verifier reasoned out, so the viewer
 // can weigh a borrowed verdict against a reasoned one: curated leans on the
-// brand bleu, verified stays a neutral bordered chip.
+// brand bleu, verified stays a neutral bordered chip. A human correction takes a
+// solid chip so it is never mistaken for the pipeline's own work.
 const SOURCE_STYLES: Record<VerdictSource, string> = {
   curated: "bg-bleu/10 text-bleu dark:bg-sky-400/15 dark:text-sky-300",
   verified:
     "border border-black/10 bg-ink/5 text-ink/70 dark:border-white/10 dark:bg-white/10 dark:text-paper/70",
+  human: "bg-ink text-paper dark:bg-paper dark:text-ink",
 };
 
 // PrimarySource is the name, url, and quoted span of one cited passage, the
@@ -78,8 +80,67 @@ function primarySourceOf(matches: readonly SegmentMatch[]): PrimarySource | null
 // inline, and the full citations and rationale revealed on tap. It is shared by
 // the inline per-statement claim list and the decoupled fact-check section so the
 // two render one claim identically. A degenerate verified frame with no verdict
-// (defensive) reads as invérifiable rather than a blank row.
+// (defensive) reads as invérifiable rather than a blank row. A claim a human
+// corrected has its own view, since it carries none of the pipeline's detail.
 export function VerifiedClaim({ claim }: { claim: LiveClaim }) {
+  return claim.source === "human" ? (
+    <CorrectedClaim claim={claim} />
+  ) : (
+    <PipelineCheckedClaim claim={claim} />
+  );
+}
+
+// The replaced verdict stays visible so a reader can judge the correction itself.
+function CorrectedClaim({ claim }: { claim: LiveClaim }) {
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <VerdictBadge verdict={claim.verdict ?? "unverifiable"} />
+        <SourceChip source="human" />
+        {claim.sourceLabel ? (
+          <SourceLabelChip label={claim.sourceLabel} url={claim.sourceUrl} />
+        ) : null}
+      </div>
+      <p className="whitespace-pre-line text-[11px] leading-5 text-ink/80 dark:text-paper/80">
+        {claim.rationale}
+      </p>
+      {claim.pipelineVerdict ? (
+        <ReplacedVerdict replaced={claim.pipelineVerdict} />
+      ) : null}
+    </div>
+  );
+}
+
+function ReplacedVerdict({ replaced }: { replaced: PipelineVerdict }) {
+  const { t } = useAppI18n();
+  const verdict = t.claims.verdicts[replaced.verdict];
+  return (
+    <div className="flex flex-col items-start gap-1 text-[11px] leading-5 text-ink/50 dark:text-paper/50">
+      <p>
+        {formatTemplate(t.claims.pipelineVerdict, { verdict })}
+        {replaced.rationale ? `. ${replaced.rationale}` : null}
+      </p>
+      {replaced.literal && !isBothUnverifiable(replaced.literal, replaced.verdict) ? (
+        <LiteralBadge literal={replaced.literal} />
+      ) : null}
+      <FlagChips flags={replaced.flags ?? []} />
+    </div>
+  );
+}
+
+// On the political path the literal axis and the credibility verdict both read
+// "Invérifiable" when nothing settles the claim - the credibility verdict is
+// derived from the literal one - so showing both would say the same thing twice.
+// For accurate or inaccurate the two axes carry distinct labels (truth vs trust)
+// and both show.
+function isBothUnverifiable(
+  literal: LiveClaim["literal"],
+  verdict: LiveClaim["verdict"],
+): boolean {
+  return literal === "unverifiable" && verdict === "unverifiable";
+}
+
+function PipelineCheckedClaim({ claim }: { claim: LiveClaim }) {
   const { t } = useAppI18n();
   const [expanded, setExpanded] = useState(false);
   const verdict = claim.verdict ?? "unverifiable";
@@ -87,24 +148,13 @@ export function VerifiedClaim({ claim }: { claim: LiveClaim }) {
   const matches = claim.matches ?? [];
   const primary = primarySourceOf(matches);
   const hasDetail = matches.length > 0 || Boolean(claim.rationale);
-  // On the political path the literal axis and the credibility verdict both read
-  // "Invérifiable" when nothing settles the claim - the credibility verdict is
-  // derived from the literal one - so showing both stacks two identical badges.
-  // Suppress the credibility badge only in that collinear case; for accurate or
-  // inaccurate the two axes carry distinct labels (truth vs trust) and both show.
-  const showVerdict = !(claim.literal === "unverifiable" && verdict === "unverifiable");
+  const showVerdict = !isBothUnverifiable(claim.literal, verdict);
 
   return (
     <div className="mt-1 flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-1.5">
         {claim.literal ? <LiteralBadge literal={claim.literal} /> : null}
-        {showVerdict ? (
-          <span
-            className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${VERDICT_STYLES[verdict]}`}
-          >
-            {t.claims.verdicts[verdict]}
-          </span>
-        ) : null}
+        {showVerdict ? <VerdictBadge verdict={verdict} /> : null}
         {claim.basis === "knowledge" ? (
           // A knowledge-basis verdict rests on the model's general knowledge, not a
           // retrieved passage, so it is marked as having no direct sources and the
@@ -113,13 +163,7 @@ export function VerifiedClaim({ claim }: { claim: LiveClaim }) {
             {t.claims.noDirectSource}
           </span>
         ) : null}
-        {claim.source ? (
-          <span
-            className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${SOURCE_STYLES[claim.source]}`}
-          >
-            {t.claims.sources[claim.source]}
-          </span>
-        ) : null}
+        {claim.source ? <SourceChip source={claim.source} /> : null}
         {claim.sourceLabel ? (
           <SourceLabelChip label={claim.sourceLabel} url={claim.sourceUrl} />
         ) : null}
@@ -159,6 +203,28 @@ export function VerifiedClaim({ claim }: { claim: LiveClaim }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function VerdictBadge({ verdict }: { verdict: ClaimVerdict }) {
+  const { t } = useAppI18n();
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${VERDICT_STYLES[verdict]}`}
+    >
+      {t.claims.verdicts[verdict]}
+    </span>
+  );
+}
+
+function SourceChip({ source }: { source: VerdictSource }) {
+  const { t } = useAppI18n();
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${SOURCE_STYLES[source]}`}
+    >
+      {t.claims.sources[source]}
+    </span>
   );
 }
 

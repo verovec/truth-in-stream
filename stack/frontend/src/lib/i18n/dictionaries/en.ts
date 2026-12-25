@@ -456,6 +456,7 @@ export const en: Dictionary = {
         uncounted:
           "Not detailed in this sheet: {unverifiable} unverifiable, {notVerified} not verified.",
         justification: "Justification",
+        corrected: "Corrected by a human",
         sources: "Sources",
         noSource: "No direct source",
         flags: "Flags",
@@ -510,6 +511,31 @@ export const en: Dictionary = {
       errors: {
         save: "The name could not be saved.",
         rerun: "Identification failed; the previous names are kept.",
+      },
+    },
+    claimCorrection: {
+      open: "Correct this verdict",
+      form: {
+        aria: "Correct the verdict",
+        reach: "Applies to every claim of this video worded like this one, whoever says it.",
+        verdict: "Your verdict",
+        chooseVerdict: "Choose a verdict",
+        reason: "Why this verdict",
+        source: "Link to the source",
+        optionalSource: "Link to the source (optional)",
+        save: "Save the correction",
+        saving: "Saving…",
+        cancel: "Cancel",
+        failed:
+          "The correction could not be saved. Check the reason and the link; if the analysis has just changed, reload the page.",
+      },
+      panel: {
+        heading: "Human corrections",
+        hint: "Correct a verdict from the fact-check list.",
+        withdraw: "Withdraw",
+        withdrawAria: "Withdraw the correction of \"{claim}\"",
+        notApplied: "No effect: this claim is no longer in the current analysis.",
+        withdrawFailed: "The correction could not be withdrawn.",
       },
     },
     speakers: {
@@ -577,7 +603,9 @@ export const en: Dictionary = {
       sources: {
         curated: "curated source",
         verified: "verified from evidence",
+        human: "corrected by a human",
       },
+      pipelineVerdict: "Initial AI verdict: {verdict}",
       noDirectSource: "no direct source",
       sourcePrefix: "Source: {label}",
       primarySourceAria: "Primary source",

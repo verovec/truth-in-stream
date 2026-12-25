@@ -32,12 +32,13 @@ function track(overrides: Partial<VideoAnalysisTrack> = {}): VideoAnalysisTrack 
     analysisError: null,
     frames: null,
     speakers: [],
+    corrections: [],
     completedWhileWatching: false,
     loadFailed: false,
     starting: false,
     startError: null,
     start: vi.fn(),
-    retryLoad: vi.fn(),
+    reload: vi.fn(),
     ...overrides,
   };
 }
@@ -159,7 +160,7 @@ describe("AnalysisControl", () => {
     await userEvent.click(
       screen.getByRole("button", { name: fr.app.analysis.reload }),
     );
-    expect(t.retryLoad).toHaveBeenCalledTimes(1);
+    expect(t.reload).toHaveBeenCalledTimes(1);
   });
 
   test("a failed run surfaces the backend's reason and an admin retry", async () => {

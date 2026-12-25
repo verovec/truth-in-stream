@@ -20,6 +20,12 @@ import type {
   VerdictSource,
 } from "./frames";
 
+// PipelineVerdict is what the pipeline had concluded before a human corrected it.
+export type PipelineVerdict = { verdict: ClaimVerdict } & Pick<
+  LiveClaim,
+  "literal" | "flags" | "rationale"
+>;
+
 // LiveClaim is one atomic claim on screen with its current lifecycle state. The
 // verdict fields are present only once verified; status carries the row through
 // pending -> checking -> a terminal state (verified, unchecked, or error). The
@@ -47,6 +53,8 @@ export type LiveClaim = {
   matches?: SegmentMatch[];
   skipReason?: string;
   error?: string;
+  // Present only on a corrected claim the pipeline had given a verdict to.
+  pipelineVerdict?: PipelineVerdict;
 };
 
 // ClaimsState keys a unit's claims by claim_id under the unit's correlation id.
@@ -155,6 +163,8 @@ export function applyClaimResultFrame(
     matches: frame.matches,
     skipReason: frame.skipReason,
     error: frame.error,
+    pipelineVerdict:
+      frame.source === "human" ? pipelineVerdictOf(existing) : undefined,
   };
   claims.set(frame.claimId, next);
   byUnit.set(frame.id, claims);
@@ -164,6 +174,18 @@ export function applyClaimResultFrame(
     order.set(frame.id, [...prior, frame.claimId]);
   }
   return { byUnit, order, members: state.members };
+}
+
+// pipelineVerdictOf reads the pipeline's verdict from the claim a correction is
+// about to replace.
+function pipelineVerdictOf(
+  replaced: LiveClaim | undefined,
+): PipelineVerdict | undefined {
+  if (!replaced?.verdict) {
+    return undefined;
+  }
+  const { verdict, literal, flags, rationale } = replaced;
+  return { verdict, literal, flags, rationale };
 }
 
 // isTerminalClaimStatus is the single definition of claim terminality the

@@ -51,6 +51,7 @@ function analysisDetail(
     counters: null,
     frames: null,
     speakers: [],
+    corrections: [],
     ...overrides,
   };
 }

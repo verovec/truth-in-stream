@@ -39,7 +39,7 @@ function ClaimRow({ claim }: { claim: LiveClaim }) {
 // terminal verdict is expandable for citations and rationale; checking shows a
 // spinner; unchecked and error are honest terminal states, never a crash or a
 // blank row.
-function ClaimState({ claim }: { claim: LiveClaim }) {
+export function ClaimState({ claim }: { claim: LiveClaim }) {
   const { t } = useAppI18n();
   if (claim.status === "pending" || claim.status === "checking") {
     return (

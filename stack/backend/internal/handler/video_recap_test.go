@@ -96,12 +96,12 @@ func TestGetVideoRecapHandlerResponseShape(t *testing.T) {
 			"label": "A", "name": "Marine Durand", "role": "principal", "name_confirmed": true,
 			"speaking_time": 61.5, "turns": float64(2), "share": float64(1), "counts": counts,
 			"disputed": []any{map[string]any{
-				"claim_id": "c1", "at": 12.5, "verdict": "disputed", "flags": []any{"cherry-picked"},
+				"claim_id": "c1", "at": 12.5, "verdict": "disputed", "corrected": false, "flags": []any{"cherry-picked"},
 				"quote": "Les prix ont doublé", "rationale": "Les séries officielles disent le contraire.",
 				"sources": []any{map[string]any{"title": "INSEE", "url": "https://example.org/insee"}},
 			}},
 			"credible": []any{map[string]any{
-				"claim_id": "c2", "at": float64(0), "verdict": "credible", "flags": []any{},
+				"claim_id": "c2", "at": float64(0), "verdict": "credible", "corrected": false, "flags": []any{},
 				"quote": "Le chômage a baissé", "rationale": "", "sources": []any{},
 			}},
 		}},
@@ -219,7 +219,7 @@ func TestRecapEndToEndReconcilesWithTheCSVExport(t *testing.T) {
 		t.Fatalf("NewSpeakerNamer: %v", err)
 	}
 	videos := &fakeVideoService{playable: service.PlayableVideo{Video: video}}
-	srv := NewMux(service.NewHealthChecker(fakePinger{}), videos, reader, &fakeVideoAnalysisStarter{}, namer, recaps, &fakeDocumentService{}, &fakeDocumentAnalyzer{}, &fakeYouTubeService{}, &fakeTVChannelService{}, &fakeTVRecordingService{}, testTVHub(), stubLiveAnalyzer{}, nil, reader, nil, false, nil, "", globalTestAuth, logger)
+	srv := NewMux(service.NewHealthChecker(fakePinger{}), videos, reader, &fakeVideoAnalysisStarter{}, namer, recaps, &fakeClaimCorrectionService{}, &fakeDocumentService{}, &fakeDocumentAnalyzer{}, &fakeYouTubeService{}, &fakeTVChannelService{}, &fakeTVRecordingService{}, testTVHub(), stubLiveAnalyzer{}, nil, reader, nil, false, nil, "", globalTestAuth, logger)
 
 	get := func(path string) *httptest.ResponseRecorder {
 		t.Helper()

@@ -464,6 +464,7 @@ export const fr = {
         uncounted:
           "Non détaillées dans cette fiche : {unverifiable} invérifiables, {notVerified} non vérifiées.",
         justification: "Justification",
+        corrected: "Corrigé par un humain",
         sources: "Sources",
         noSource: "Sans source directe",
         flags: "Signalements",
@@ -518,6 +519,33 @@ export const fr = {
       errors: {
         save: "Le nom n'a pas pu être enregistré.",
         rerun: "L'identification a échoué ; les noms précédents sont conservés.",
+      },
+    },
+    claimCorrection: {
+      open: "Corriger ce verdict",
+      form: {
+        aria: "Corriger le verdict",
+        reach:
+          "S'applique à toutes les affirmations de la vidéo formulées comme celle-ci, quel que soit l'intervenant.",
+        verdict: "Votre verdict",
+        chooseVerdict: "Choisir un verdict",
+        reason: "Pourquoi ce verdict",
+        source: "Lien vers la source",
+        optionalSource: "Lien vers la source (facultatif)",
+        save: "Enregistrer la correction",
+        saving: "Enregistrement…",
+        cancel: "Annuler",
+        failed:
+          "La correction n'a pas pu être enregistrée. Vérifiez la raison et le lien ; si l'analyse vient de changer, rechargez la page.",
+      },
+      panel: {
+        heading: "Corrections humaines",
+        hint: "Un verdict se corrige depuis la liste des vérifications.",
+        withdraw: "Retirer",
+        withdrawAria: "Retirer la correction de « {claim} »",
+        notApplied:
+          "Sans effet : cette affirmation n'est plus dans l'analyse actuelle.",
+        withdrawFailed: "La correction n'a pas pu être retirée.",
       },
     },
     speakers: {
@@ -587,7 +615,9 @@ export const fr = {
       sources: {
         curated: "source vérifiée",
         verified: "vérifié sur preuves",
+        human: "corrigé par un humain",
       },
+      pipelineVerdict: "Verdict initial de l'IA : {verdict}",
       noDirectSource: "sans source directe",
       sourcePrefix: "Source : {label}",
       primarySourceAria: "Source principale",

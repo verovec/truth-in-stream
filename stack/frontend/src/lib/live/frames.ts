@@ -77,7 +77,8 @@ export type ClaimStatus =
 // (corroborates/contradicts/unclear): the verifier answers "can I trust the
 // speaker on this?" and returns credible/disputed/unverifiable, with unverifiable
 // a first-class verdict.
-export type ClaimVerdict = "credible" | "disputed" | "unverifiable";
+export const CLAIM_VERDICTS = ["credible", "disputed", "unverifiable"] as const;
+export type ClaimVerdict = (typeof CLAIM_VERDICTS)[number];
 
 // VerdictBasis tags what a verdict rests on: a supplied evidence passage the
 // verifier cited, or its world-knowledge tiebreaker (used when no passage bears on
@@ -86,9 +87,10 @@ export type ClaimVerdict = "credible" | "disputed" | "unverifiable";
 export type VerdictBasis = "evidence" | "knowledge";
 
 // VerdictSource tags where a verified claim's verdict came from: borrowed from a
-// curated near-match (instant, no LLM) or reasoned by the evidence verifier. The
-// UI distinguishes a borrowed verdict from a reasoned one by this tag.
-export type VerdictSource = "curated" | "verified";
+// curated near-match (instant, no LLM), reasoned by the evidence verifier, or
+// decided by a human who corrected the pipeline. The UI tells them apart by this
+// tag.
+export type VerdictSource = "curated" | "verified" | "human";
 
 // LiteralVerdict is the political path's face-value axis (FACTCHECK_POLITICAL on):
 // is the claim, taken literally, accurate against the supplied evidence? It is
@@ -225,10 +227,12 @@ const CLAIM_STATUSES: ReadonlySet<string> = new Set([
   "error",
 ]);
 
-const CLAIM_VERDICTS: ReadonlySet<string> = new Set([
-  "credible",
-  "disputed",
-  "unverifiable",
+const CLAIM_VERDICT_SET: ReadonlySet<string> = new Set(CLAIM_VERDICTS);
+
+const VERDICT_SOURCES: ReadonlySet<string> = new Set([
+  "curated",
+  "verified",
+  "human",
 ]);
 
 const VERDICT_BASES: ReadonlySet<string> = new Set(["evidence", "knowledge"]);
@@ -442,11 +446,11 @@ export function parseLiveFrameValue(value: unknown): LiveFrame | null {
     if (typeof value.source === "string" && value.source.length > 0) {
       // An unrecognised source tag is dropped rather than rendered, so a future
       // backend value cannot mis-style a row; the verdict still shows untagged.
-      if (value.source === "curated" || value.source === "verified") {
-        frame.source = value.source;
+      if (VERDICT_SOURCES.has(value.source)) {
+        frame.source = value.source as VerdictSource;
       }
     }
-    if (typeof value.verdict === "string" && CLAIM_VERDICTS.has(value.verdict)) {
+    if (typeof value.verdict === "string" && CLAIM_VERDICT_SET.has(value.verdict)) {
       frame.verdict = value.verdict as ClaimVerdict;
     }
     if (typeof value.literal === "string" && LITERAL_VERDICTS.has(value.literal)) {

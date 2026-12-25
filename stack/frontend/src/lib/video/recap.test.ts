@@ -87,6 +87,21 @@ describe("parseRecap", () => {
     });
   });
 
+  test("reads whether a statement was corrected, and an absent flag as not corrected", () => {
+    const { speakers } = parseRecap({
+      speakers: [
+        {
+          label: "A",
+          disputed: [{ claim_id: "c1", corrected: true }, { claim_id: "c2" }],
+        },
+      ],
+    });
+    expect(speakers[0].disputed.map((item) => item.corrected)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   test("drops speakers without a label and degrades unknown roles", () => {
     const recap = parseRecap(wire);
     expect(recap.speakers.map((speaker) => speaker.label)).toEqual(["A", "B"]);

@@ -6,6 +6,11 @@
 import { API_BASE, toApiError } from "@/lib/http";
 import { type LiveFrame, parseLiveFrameValue } from "@/lib/live/frames";
 import type { LibraryVideo, VideoKind, VideoStatus } from "@/lib/video/api";
+import {
+  type ListedCorrection,
+  type ListedCorrectionWire,
+  toListedCorrection,
+} from "@/lib/video/corrections";
 import { parseVideoSpeakers, type VideoSpeaker } from "@/lib/video/speakers";
 
 // VideoAnalysisStatus is the pre-analysis lifecycle: never analysed, a headless
@@ -45,7 +50,8 @@ export type AnalysisCounters = {
 // exact wire shape the live WebSocket emits, with absolute video-time
 // timestamps, validated through the shared live-frame parser. Frames keep the
 // diarized speaker labels; speakers maps those labels to people and is empty
-// until the naming step has run.
+// until the naming step has run. corrections is empty for anyone but an admin:
+// the frames already include them.
 export type VideoAnalysis = {
   analysisStatus: VideoAnalysisStatus;
   analysisError: string | null;
@@ -56,6 +62,7 @@ export type VideoAnalysis = {
   counters: AnalysisCounters | null;
   frames: LiveFrame[] | null;
   speakers: VideoSpeaker[];
+  corrections: ListedCorrection[];
 };
 
 // AnalysedLibraryVideo is a library row plus its analysis state from the list
@@ -100,6 +107,7 @@ type AnalysisWire = {
   };
   frames?: unknown[];
   speakers?: unknown;
+  corrections?: ListedCorrectionWire[];
 };
 
 function normalizeAnalysedVideo(wire: VideoWire): AnalysedLibraryVideo {
@@ -174,6 +182,7 @@ export async function getVideoAnalysis(
           .filter((frame): frame is LiveFrame => frame !== null)
       : null,
     speakers: parseVideoSpeakers(wire.speakers),
+    corrections: (wire.corrections ?? []).map(toListedCorrection),
   };
 }
 

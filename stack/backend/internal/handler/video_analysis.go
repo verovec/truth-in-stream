@@ -86,6 +86,7 @@ type videoAnalysisResponse struct {
 	Counters           *analysisCountersJSON `json:"counters,omitempty"`
 	Frames             []any                 `json:"frames,omitempty"`
 	Speakers           []videoSpeakerJSON    `json:"speakers,omitempty"`
+	Corrections        []claimCorrectionJSON `json:"corrections,omitempty"`
 }
 
 // getVideoAnalysisHandler serves a video's analysis lifecycle and stored
@@ -100,6 +101,9 @@ type videoAnalysisResponse struct {
 // apply at render time. It accompanies the frames only, and is omitted when no
 // speaker service is wired, the naming step has not run, or the mapping cannot
 // be read: names are an enrichment and never fail the analysis read.
+//
+// corrections lists the human corrections, for an admin to withdraw them. Every
+// other caller only sees the frames they changed.
 func getVideoAnalysisHandler(svc VideoAnalysisService, speakers speakerLister, debugFactCheckEnabled bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		view, err := svc.Get(r.Context(), r.PathValue("id"))
@@ -129,7 +133,8 @@ func getVideoAnalysisHandler(svc VideoAnalysisService, speakers speakerLister, d
 			}
 		}
 		if len(view.Events) > 0 {
-			debugFactCheck := debugFactCheckEnabled && middleware.IdentityFrom(r.Context()).IsAdmin()
+			isAdmin := middleware.IdentityFrom(r.Context()).IsAdmin()
+			debugFactCheck := debugFactCheckEnabled && isAdmin
 			frames := make([]any, 0, len(view.Events))
 			for _, ev := range view.Events {
 				if frame := toLiveFrame(ev, debugFactCheck); frame != nil {
@@ -141,6 +146,9 @@ func getVideoAnalysisHandler(svc VideoAnalysisService, speakers speakerLister, d
 				if list, err := speakers.List(r.Context(), view.Video.ID); err == nil {
 					resp.Speakers = toVideoSpeakersJSON(list)
 				}
+			}
+			if isAdmin {
+				resp.Corrections = toClaimCorrectionsJSON(view.Corrections)
 			}
 		}
 		httpx.JSON(w, http.StatusOK, resp)

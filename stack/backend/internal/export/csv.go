@@ -71,10 +71,10 @@ func CSV(events []service.LiveEvent, names map[string]string) []byte {
 
 // isNonTerminalClaim reports a verify-path per-claim result that is only an
 // intermediate placeholder (pending or checking) the live UI replaces in place
-// once the terminal verdict arrives. The decision trace records one row per claim
-// from its terminal event (verified, unchecked, or error), so these are dropped
-// to avoid a duplicate row per claim. A statement-level result (no ClaimID) is
-// always terminal and never dropped.
+// once the terminal verdict arrives. The decision trace records a claim's terminal
+// events only (verified, unchecked, or error): the pipeline's, then a human's when
+// the claim was corrected. A statement-level result (no ClaimID) is always terminal
+// and never dropped.
 func isNonTerminalClaim(ev service.LiveEvent) bool {
 	if ev.ClaimID == "" {
 		return false
@@ -115,8 +115,12 @@ func fillClaimColumns(row []string, ev service.LiveEvent) {
 		row[9] = v.Literal
 		row[10] = strings.Join(v.Flags, multiValueDelimiter)
 		row[11] = v.Basis
-		row[12] = formatConfidence(v.Confidence)
 		row[13] = v.Rationale
+		if ev.IsHuman() {
+			row[14] = formatHumanSources(v.Citations)
+			return
+		}
+		row[12] = formatConfidence(v.Confidence)
 		row[14] = formatCitations(v.Citations)
 	}
 }
@@ -165,17 +169,29 @@ func primaryClaimMatch(matches []domain.SegmentMatch) (domain.SegmentMatch, bool
 // the retrieve-then-verify path set one) and the match similarity, so the
 // grounding is auditable from the spreadsheet alone.
 func formatCitations(matches []domain.SegmentMatch) string {
-	var entries []string
+	entries := make([]string, 0, len(matches))
 	for _, m := range matches {
-		suffix := citationSuffix(m)
-		if len(m.Sources) == 0 {
-			continue
-		}
-		for _, s := range m.Sources {
-			entries = append(entries, s.Title+" <"+s.URL+">"+suffix)
-		}
+		entries = append(entries, sourceEntries(m.Sources, citationSuffix(m))...)
 	}
 	return strings.Join(entries, multiValueDelimiter)
+}
+
+// formatHumanSources leaves out the evidence id and the similarity: a human chose
+// the source, nothing retrieved it.
+func formatHumanSources(citations []domain.SegmentMatch) string {
+	entries := make([]string, 0, len(citations))
+	for _, citation := range citations {
+		entries = append(entries, sourceEntries(citation.Sources, "")...)
+	}
+	return strings.Join(entries, multiValueDelimiter)
+}
+
+func sourceEntries(sources []domain.Source, suffix string) []string {
+	entries := make([]string, 0, len(sources))
+	for _, s := range sources {
+		entries = append(entries, s.Title+" <"+s.URL+">"+suffix)
+	}
+	return entries
 }
 
 // citationSuffix is the per-match trailer appended to each of its sources: the

@@ -39,6 +39,7 @@ the video holds `analysing` at zero progress until a slot frees.
 | `POST /api/videos/{id}/analyse` | admin | Start or re-run the pre-analysis. `202` accepted; `404` unknown video; `409` a run is already in progress; `422` the video is not `ready`. |
 | `GET /api/videos/{id}/analysis` | any authenticated | The lifecycle (`analysis_status`, `analysis_error`, `analyzed_at`, `analysis_runs`, `analysis_progress_ms`) plus, once a completed result is readable, `engine`, `counters` (total/credible/disputed/unverifiable), and `frames` - the whole stored session in the exact wire shapes the live WebSocket emits, with absolute video-time timestamps. |
 | `GET /api/videos/{id}/speakers`, `POST .../speakers/name`, `PATCH .../speakers/{label}` | read: any authenticated; write: admin | The names of the diarized speakers, produced by a post-analysis step and correctable by an operator. The mapping is also embedded in the analysis read as `speakers`. See [speaker naming](speaker-naming.md). |
+| `PUT /api/videos/{id}/corrections`, `DELETE .../corrections/{claim_key}` | admin | Human corrections of the verdicts, applied in the analysis read, the recap and the exports. The analysis read also lists them for an admin as `corrections`. See [claim correction](claim-correction.md). |
 | `GET /api/videos/{id}/recap` | any authenticated | The completed analysis as a report: per-speaker speaking time, turns and outcome counts, the sourced statements, and the totals. `409` while the video has no completed analysis. See [recap](recap.md). |
 | `GET /api/videos` | any authenticated | List items carry `analysis_status` and `analyzed_at` so tiles and the backoffice badge state without per-video calls. |
 | `GET /api/videos/{id}/export/transcript.srt` / `.../export/claims.csv` | admin | SRT transcript and CSV decision trace, served from the stored analysis (Postgres first, then the 24 h Redis replay cache). |
@@ -120,7 +121,8 @@ you run (see [Configuration](configuration.md#llm-provider-and-the-fact-check-ve
    flips to failed with the interruption stored as its error; click "Analyse" to re-run to
    completion.
 8. **Exports.** From the analysed video's player export controls (admin), download the SRT and the
-   CSV; the SRT must match the stored subtitles and the CSV one row per checked claim. Or fetch
+   CSV; the SRT must match the stored subtitles and the CSV one row per checked claim, plus one
+   per human correction. Or fetch
    them directly with a dev-realm token:
 
    ```bash

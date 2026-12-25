@@ -36,7 +36,10 @@ nothing is stored.
   video's duration.
 - **Share** is a main speaker's part of the main speakers' total speaking time.
 - **Statements** are the claims the pipeline detected, each counted once at its final state. A
-  later verdict for the same claim replaces the earlier one. Four outcomes are counted and never
+  later verdict for the same claim replaces the earlier one, and a
+  [human correction](claim-correction.md) replaces them all: the statement is then marked as
+  corrected by a human, on the page and in the PDF. A claim belongs to the first identified voice
+  of the sentences it was read from. Four outcomes are counted and never
   folded together:
 
   | Outcome | Meaning |
@@ -69,10 +72,11 @@ nothing is stored.
 
 - The totals row of the recap is the sum of the sheets: both cover the main speakers.
 - The cover figures cover the whole analysis, main speakers plus every other voice. They equal the
-  claim counters stored with the analysis and shown in the backoffice.
+  claim counters shown in the backoffice, human corrections included.
 - They also equal the [CSV export](video-preanalysis.md#api) of the same analysis once it is
   reduced to the last row of each `claim_id`: the CSV is a decision trace and keeps one row per
-  verdict, so a claim whose verdict was upgraded has two rows there and counts once here.
+  verdict, so a claim whose verdict was upgraded, or corrected by a human, has several rows there
+  and counts once here.
 
 ## Sheet order
 

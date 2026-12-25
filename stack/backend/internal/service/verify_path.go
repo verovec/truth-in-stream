@@ -46,7 +46,7 @@ const (
 // VerdictSource tags where a verified claim's verdict came from: a borrowed
 // curated near-match (instant, no LLM) or the evidence verifier reading
 // retrieved passages. The UI and offline eval distinguish a borrowed verdict
-// from a reasoned one by this tag.
+// from a reasoned one by this tag. A human correction carries its own tag.
 type VerdictSource string
 
 const (
@@ -56,6 +56,8 @@ const (
 	// SourceVerified tags a verdict the evidence verifier derived by reading
 	// retrieved passages against the claim.
 	SourceVerified VerdictSource = "verified"
+	// SourceHuman tags a verdict a human set in place of the pipeline's.
+	SourceHuman VerdictSource = "human"
 )
 
 // AtomicClaim is one self-contained claim a unit decomposed into: its stable

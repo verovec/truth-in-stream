@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseLiveFrame } from "./frames";
+import { type ClaimResultFrame, parseLiveFrame } from "./frames";
 
 describe("parseLiveFrame", () => {
   test("parses a subtitle frame", () => {
@@ -405,6 +405,24 @@ describe("parseLiveFrame", () => {
       sourceLabel: "INSEE",
       sourceUrl: "https://insee.fr/x",
     });
+  });
+
+  test.each([
+    ["human", "human"],
+    ["someday", undefined],
+  ])("reads the verdict source %s as %s", (source, expected) => {
+    const frame = parseLiveFrame(
+      JSON.stringify({
+        type: "claim_result",
+        id: "u0",
+        claim_id: "u0-0",
+        status: "verified",
+        source,
+        verdict: "credible",
+      }),
+    ) as ClaimResultFrame;
+    expect(frame.source).toBe(expected);
+    expect(frame.verdict).toBe("credible");
   });
 
   test("drops a non-http source_url rather than rendering it in a link", () => {

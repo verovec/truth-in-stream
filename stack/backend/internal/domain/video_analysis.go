@@ -72,8 +72,11 @@ type VideoAnalysis struct {
 	ClaimsCredible     int
 	ClaimsDisputed     int
 	ClaimsUnverifiable int
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// Corrections are the human verdicts to apply on top of Events. They are
+	// loaded with the analysis and never written through it.
+	Corrections []ClaimCorrection
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // VideoAnalysisStore is the persistence port for durable video analyses,
@@ -84,7 +87,7 @@ type VideoAnalysisStore interface {
 	// analyzed_at and counting the run. It returns the stored record, or
 	// ErrVideoNotFound for an unknown video.
 	CompleteVideoAnalysis(ctx context.Context, a VideoAnalysis) (VideoAnalysis, error)
-	// GetVideoAnalysis returns the stored analysis for the video, or
-	// ErrVideoAnalysisNotFound.
+	// GetVideoAnalysis returns the stored analysis for the video with its human
+	// corrections, or ErrVideoAnalysisNotFound.
 	GetVideoAnalysis(ctx context.Context, videoID string) (VideoAnalysis, error)
 }

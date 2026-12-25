@@ -24,6 +24,8 @@ export type RecapStatement = {
   claimId: string;
   at: number;
   verdict: string;
+  // Whether a human replaced the pipeline's verdict with this one.
+  corrected: boolean;
   flags: string[];
   quote: string;
   rationale: string;
@@ -155,6 +157,7 @@ function parseStatements(value: unknown): RecapStatement[] {
             claimId: str(item.claim_id),
             at: num(item.at),
             verdict: str(item.verdict),
+            corrected: item.corrected === true,
             flags: parseFlags(item.flags),
             quote: str(item.quote),
             rationale: str(item.rationale),

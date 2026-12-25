@@ -16,6 +16,7 @@
 | Vector-first defaults: local models decide the clear cases, the LLM the grey zones | [`vector-first-defaults.md`](vector-first-defaults.md) |
 | Video pre-analysis: durable one-shot fact-check, analysed playback, claim timeline | [`video-preanalysis.md`](video-preanalysis.md) |
 | Speaker naming: who the diarized voices are, signals, operator corrections | [`speaker-naming.md`](speaker-naming.md) |
+| Claim correction: a human replaces a verdict of an analysed video | [`claim-correction.md`](claim-correction.md) |
 | Recap: an analysed video as a report, with PDF export | [`recap.md`](recap.md) |
 | PDF fact-check: upload, analysis, the Documents surface | [`pdf-fact-check.md`](pdf-fact-check.md) |
 | Backoffice: the admin-only ingestion area and its access model | [`backoffice.md`](backoffice.md) |

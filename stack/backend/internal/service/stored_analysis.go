@@ -116,8 +116,9 @@ type videoRecordSource interface {
 
 // VideoAnalysisView is a video's durable analysis as the read API serves it:
 // the video record carries the lifecycle (status, error, progress, runs,
-// analyzed_at), Analysis carries the stored result's engine and counters, and
-// Events is the decoded stream the handler reshapes to wire frames. Analysis
+// analyzed_at), Analysis carries the stored result's engine and the counters after
+// the human corrections, and Events is the corrected stream the handler reshapes to
+// wire frames. Analysis
 // and Events are set only when the lifecycle is complete; Events is
 // additionally nil when the stored payload cannot be decoded by this build (a
 // snapshot-version bump), leaving the lifecycle honest while the operator
@@ -126,6 +127,8 @@ type VideoAnalysisView struct {
 	Video    domain.Video
 	Analysis *domain.VideoAnalysis
 	Events   []LiveEvent
+	// Corrections accompany the events, which already include them.
+	Corrections []ListedCorrection
 }
 
 // StoredAnalysisReader is the durable read side of a video's pre-analysis: it
@@ -176,7 +179,7 @@ func (r *StoredAnalysisReader) Snapshot(ctx context.Context, videoID string) ([]
 			slog.String("video_id", videoID), slog.Any("err", err))
 		return nil, false, nil
 	}
-	events, ok := r.decode(ctx, videoID, analysis)
+	events, ok := r.correctedEvents(ctx, videoID, analysis)
 	if !ok {
 		return nil, false, nil
 	}
@@ -194,7 +197,7 @@ func (r *StoredAnalysisReader) StoredEvents(ctx context.Context, videoID string)
 	if err != nil {
 		return nil, fmt.Errorf("service: stored events of %q: %w", videoID, err)
 	}
-	events, ok := r.decode(ctx, videoID, analysis)
+	events, ok := r.correctedEvents(ctx, videoID, analysis)
 	if !ok {
 		return nil, domain.ErrVideoAnalysisNotFound
 	}
@@ -202,12 +205,12 @@ func (r *StoredAnalysisReader) StoredEvents(ctx context.Context, videoID string)
 }
 
 // Get returns the video's analysis lifecycle plus, when the latest run
-// completed, the stored result and its decoded events. An unknown video is
-// domain.ErrVideoNotFound. A completed lifecycle whose stored row is missing
-// or unreadable still reports its lifecycle honestly - with no result
-// attached - rather than failing the read: the write is transactional, so
-// this only occurs on a backend fault or a snapshot-version bump, and the
-// operator's recovery is a re-analysis either way.
+// completed, the stored result and its events with the human corrections, which
+// the claim counters include. An unknown video is domain.ErrVideoNotFound. A
+// completed lifecycle whose stored row is missing or unreadable still reports
+// its lifecycle honestly - with no result attached - rather than failing the
+// read: the write is transactional, so this only occurs on a backend fault or a
+// snapshot-version bump, and the operator's recovery is a re-analysis either way.
 func (r *StoredAnalysisReader) Get(ctx context.Context, videoID string) (VideoAnalysisView, error) {
 	video, err := r.videos.GetVideo(ctx, videoID)
 	if err != nil {
@@ -223,11 +226,24 @@ func (r *StoredAnalysisReader) Get(ctx context.Context, videoID string) (VideoAn
 			slog.String("video_id", videoID), slog.Any("err", err))
 		return view, nil
 	}
-	view.Analysis = &analysis
-	if events, ok := r.decode(ctx, videoID, analysis); ok {
+	if events, ok := r.correctedEvents(ctx, videoID, analysis); ok {
 		view.Events = events
+		view.Corrections = listCorrections(events, analysis.Corrections)
+		analysis.ClaimsTotal, analysis.ClaimsCredible,
+			analysis.ClaimsDisputed, analysis.ClaimsUnverifiable = countClaimVerdicts(events)
 	}
+	view.Analysis = &analysis
 	return view, nil
+}
+
+// correctedEvents returns the stored events with the human corrections applied,
+// so every reader sees the same verdicts. It is false when they are unreadable.
+func (r *StoredAnalysisReader) correctedEvents(ctx context.Context, videoID string, analysis domain.VideoAnalysis) ([]LiveEvent, bool) {
+	events, ok := r.decode(ctx, videoID, analysis)
+	if !ok {
+		return nil, false
+	}
+	return applyCorrections(events, analysis.Corrections), true
 }
 
 // decode validates the stored payload's snapshot version and unmarshals its

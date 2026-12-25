@@ -34,7 +34,7 @@ const evidenceEntry: FactCheckEntry = {
   },
 };
 
-const verifiedClaimEntry: FactCheckEntry = {
+const verifiedClaimEntry: Extract<FactCheckEntry, { kind: "claim" }> = {
   kind: "claim",
   key: "s3:claim:c0",
   statementId: "s3",
@@ -165,5 +165,69 @@ describe("LiveFactCheckList", () => {
     );
 
     expect(screen.getByText(fr.app.factChecks.empty)).toBeInTheDocument();
+  });
+
+  test("offers to correct claims, and only to an admin", () => {
+    const list = (onCorrectClaim?: () => Promise<void>) => (
+      <LiveFactCheckList
+        entries={[claimEntry, verifiedClaimEntry]}
+        selectedStatementId={null}
+        onSelect={() => {}}
+        onCorrectClaim={onCorrectClaim}
+      />
+    );
+    const { rerender } = render(list());
+    const correctButtons = () =>
+      screen.queryAllByRole("button", { name: fr.app.claimCorrection.open });
+    expect(correctButtons()).toHaveLength(0);
+
+    // The curated match is not a stored claim, so it gets no button.
+    rerender(list(async () => {}));
+    expect(correctButtons()).toHaveLength(1);
+  });
+
+  test("says that a claim has no verdict because its check failed", () => {
+    render(
+      <LiveFactCheckList
+        entries={[
+          {
+            ...verifiedClaimEntry,
+            claim: { claimId: "c9", text: "blew up", status: "error" },
+          },
+        ]}
+        selectedStatementId={null}
+        onSelect={() => {}}
+      />,
+    );
+    expect(screen.getByText(fr.app.claims.error)).toBeInTheDocument();
+  });
+
+  test("drops a draft when a new analysis puts another claim in its place", async () => {
+    const list = (claimText: string) => (
+      <LiveFactCheckList
+        entries={[
+          {
+            ...verifiedClaimEntry,
+            claim: { ...verifiedClaimEntry.claim, text: claimText },
+          },
+        ]}
+        selectedStatementId={null}
+        onSelect={() => {}}
+        onCorrectClaim={async () => {}}
+      />
+    );
+    const { rerender } = render(list("the bridge opened in 1937"));
+    await userEvent.click(
+      screen.getByRole("button", { name: fr.app.claimCorrection.open }),
+    );
+    await userEvent.type(
+      screen.getByLabelText(fr.app.claimCorrection.form.reason),
+      "a reason about the bridge",
+    );
+
+    rerender(list("the bridge opened in 1937"));
+    expect(screen.getByRole("form")).toBeInTheDocument();
+    rerender(list("the tunnel opened in 1994"));
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
   });
 });

@@ -288,4 +288,34 @@ describe("deriveFactChecks", () => {
 
     expect(entries).toEqual([]);
   });
+
+  test("lists a human correction even when its verdict is unverifiable", () => {
+    const entries = deriveFactChecks([analysing("s1", 0, "a unit")], () => [
+      { claimId: "c0", text: "no source", status: "verified", verdict: "unverifiable" },
+      { claimId: "c1", text: "no source either", status: "verified", source: "human", verdict: "unverifiable" },
+    ]);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ kind: "claim", claim: { claimId: "c1" } });
+  });
+
+  test("lists every settled claim for an admin, still leaving out those in progress", () => {
+    const claims: LiveClaim[] = [
+      { claimId: "c0", text: "queued", status: "pending" },
+      { claimId: "c1", text: "in flight", status: "checking" },
+      { claimId: "c2", text: "shed under load", status: "unchecked" },
+      { claimId: "c3", text: "blew up", status: "error" },
+      { claimId: "c4", text: "no source", status: "verified", verdict: "unverifiable" },
+      { claimId: "c5", text: "settled", status: "verified", verdict: "credible" },
+    ];
+    const entries = deriveFactChecks(
+      [analysing("s1", 0, "a unit")],
+      () => claims,
+      { includeUndecidedClaims: true },
+    );
+
+    expect(
+      entries.map((entry) => entry.kind === "claim" && entry.claim.claimId),
+    ).toEqual(["c2", "c3", "c4", "c5"]);
+  });
 });

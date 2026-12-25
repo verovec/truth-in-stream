@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import type { SegmentMatch } from "@/lib/fact-check/api";
+import { fr } from "@/lib/i18n/dictionaries/fr";
 import type { LiveClaim } from "@/lib/live/claims";
 import { VerifiedClaim } from "./live-claim-verdict";
 
@@ -231,5 +232,54 @@ describe("VerifiedClaim source label chip", () => {
     expect(
       screen.queryByRole("link", { name: /Wikipedia/ }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("VerifiedClaim corrected by a human", () => {
+  const corrected = verified({
+    source: "human",
+    sourceLabel: "insee.fr",
+    sourceUrl: "https://insee.fr/chomage",
+    verdict: "credible",
+    confidence: 1,
+    rationale: "La série trimestrielle le confirme.",
+  });
+
+  test("shows the human verdict, reason and source, then the verdict it replaced", () => {
+    render(
+      <VerifiedClaim
+        claim={{
+          ...corrected,
+          pipelineVerdict: {
+            verdict: "disputed",
+            literal: "accurate",
+            flags: ["cherry-picked"],
+            rationale: "Aucune source.",
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText("Fiable")).toBeInTheDocument();
+    expect(screen.getByText("corrigé par un humain")).toBeInTheDocument();
+    expect(
+      screen.getByText("La série trimestrielle le confirme."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Source : insee.fr" }),
+    ).toHaveAttribute("href", "https://insee.fr/chomage");
+    expect(
+      screen.getByText("Verdict initial de l'IA : Contesté. Aucune source."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(fr.app.claims.literal.accurate)).toBeInTheDocument();
+    expect(
+      screen.getByText(fr.app.claims.flags["cherry-picked"]),
+    ).toBeInTheDocument();
+    // A human verdict carries no model confidence.
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+  });
+
+  test("claims no initial verdict when the pipeline never gave one", () => {
+    render(<VerifiedClaim claim={corrected} />);
+    expect(screen.queryByText(/Verdict initial/)).not.toBeInTheDocument();
   });
 });

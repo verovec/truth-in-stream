@@ -190,7 +190,8 @@ const claimResultType = "claim_result"
 // claimResultFrame is the wire form of a per-claim result on the
 // retrieve-then-verify path: keyed on claim_id so the client replaces a claim's
 // row in place as it goes checking -> verified (or unchecked). Status is the
-// lifecycle state; Source tags a verified verdict's origin (curated|verified);
+// lifecycle state; Source tags a verified verdict's origin
+// (curated|verified|human);
 // Verdict, Confidence, Citations, and Rationale are present once verified. The
 // embedded matches carry the cited evidence (with evidence_id) so the grounding
 // round-trips to the UI; they are the operator detail payload, emitted only when
@@ -583,8 +584,10 @@ func toClaimResultFrame(ev service.LiveEvent, debugFactCheck bool) claimResultFr
 	if ev.Verdict != nil {
 		f.Verdict = ev.Verdict.Verdict
 		f.Basis = ev.Verdict.Basis
-		confidence := ev.Verdict.Confidence
-		f.Confidence = &confidence
+		if !ev.IsHuman() {
+			confidence := ev.Verdict.Confidence
+			f.Confidence = &confidence
+		}
 		f.Rationale = ev.Verdict.Rationale
 		provenance := domain.WinningSource(ev.Verdict.Citations)
 		f.SourceLabel = provenance.Label

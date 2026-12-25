@@ -1,10 +1,12 @@
 "use client";
 
 import { memo } from "react";
+import type { CorrectClaim } from "@/hooks/use-claim-corrections";
 import type { FactCheckEntry } from "@/lib/live/fact-checks";
 import { formatTime } from "@/lib/playback/format-time";
 import { useAppI18n } from "@/components/i18n/app-i18n";
-import { VerifiedClaim } from "./live-claim-verdict";
+import { ClaimCorrectionControl } from "./claim-correction-control";
+import { ClaimState } from "./live-claim-list";
 import {
   LIVE_ROW_BASE_CLASS,
   LIVE_ROW_EMPHASIZED_CLASS,
@@ -15,15 +17,18 @@ import { MatchRow } from "./match-row";
 // flat list of resolved verdicts and evidence, each referencing the statement it
 // came from. Selecting an entry hands its statement id up so the subtitle region
 // can highlight and scroll the origin into view. Memoized so an interim caption
-// update of the parent panel does not re-render it.
+// update of the parent panel does not re-render it. onCorrectClaim is given only
+// to an admin, and adds a correction form under each claim.
 export const LiveFactCheckList = memo(function LiveFactCheckList({
   entries,
   selectedStatementId,
   onSelect,
+  onCorrectClaim,
 }: {
   entries: FactCheckEntry[];
   selectedStatementId: string | null;
   onSelect: (statementId: string) => void;
+  onCorrectClaim?: CorrectClaim;
 }) {
   const { t } = useAppI18n();
   if (entries.length === 0) {
@@ -65,8 +70,17 @@ export const LiveFactCheckList = memo(function LiveFactCheckList({
               {entry.kind === "match" ? (
                 <MatchRow match={entry.match} />
               ) : (
-                <VerifiedClaim claim={entry.claim} />
+                <ClaimState claim={entry.claim} />
               )}
+              {entry.kind === "claim" && onCorrectClaim ? (
+                // Keyed by the claim's text: a draft is dropped, never moved to
+                // another claim, when a new analysis changes the claim shown here.
+                <ClaimCorrectionControl
+                  key={entry.claim.text}
+                  claim={entry.claim}
+                  onCorrect={onCorrectClaim}
+                />
+              ) : null}
             </div>
           </li>
         );

@@ -38,6 +38,7 @@ type recapStatementJSON struct {
 	ClaimID   string          `json:"claim_id"`
 	At        float64         `json:"at"`
 	Verdict   string          `json:"verdict"`
+	Corrected bool            `json:"corrected"`
 	Flags     []string        `json:"flags"`
 	Quote     string          `json:"quote"`
 	Rationale string          `json:"rationale"`
@@ -103,6 +104,7 @@ func toRecapStatementsJSON(statements []service.RecapStatement) []recapStatement
 			ClaimID:   s.ClaimID,
 			At:        s.At.Seconds(),
 			Verdict:   s.Verdict,
+			Corrected: s.Corrected,
 			Flags:     flags,
 			Quote:     s.Quote,
 			Rationale: s.Rationale,

@@ -20,6 +20,7 @@ export const statement = (
   claimId: "c1",
   at: 95,
   verdict: "disputed",
+  corrected: false,
   flags: ["cherry-picked"],
   quote: "Les salaires ont doublé en cinq ans",
   rationale: "Les séries officielles montrent une hausse de 8 %.",

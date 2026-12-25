@@ -598,4 +598,182 @@ describe("LibraryExperience", () => {
       screen.queryByRole("region", { name: fr.app.speakerNaming.heading }),
     ).not.toBeInTheDocument();
   });
+
+  describe("correcting a verdict", () => {
+    const correctionCopy = fr.app.claimCorrection;
+    const videoUrl = "/api/videos/vid-1";
+    const noContent = () => new Response(null, { status: 204 });
+
+    const humanResult = {
+      type: "claim_result",
+      id: "s1",
+      claim_id: "c1",
+      status: "verified",
+      source: "human",
+      verdict: "credible",
+      rationale: "INSEE confirms it",
+    };
+    const storedCorrection = {
+      claim_key: "key-1",
+      claim_text: "the stored claim",
+      verdict: "credible",
+      reason: "INSEE confirms it",
+      source_url: "https://insee.fr/x",
+      applied: true,
+    };
+
+    // analysisWith is the stored session with its one claim given this result,
+    // plus what the backend appends once a human corrected it.
+    const analysisWith = (verdict: string, ...appended: unknown[]) => ({
+      ...claimTimelineAnalysisBody,
+      frames: [
+        ...claimTimelineAnalysisBody.frames.slice(0, -1),
+        { type: "claim_result", id: "s1", claim_id: "c1", status: "verified", source: "verified", verdict },
+        ...appended,
+      ],
+    });
+
+    function renderAs(role: "admin" | "guest", routes: BackendRoute[]) {
+      stubBackend([
+        getVideoRoute(
+          "vid-1",
+          playableWire("vid-1", "Common Myths", "sample", "https://storage/play/vid-1"),
+        ),
+        ...routes,
+      ]);
+      render(
+        <LibraryExperience
+          role={role}
+          loadVideos={async () => [videoRecord({ analysisStatus: "complete" })]}
+        />,
+      );
+    }
+
+    const putCorrectionRoute: BackendRoute = {
+      match: (url, init) =>
+        url.endsWith(`${videoUrl}/corrections`) && init?.method === "PUT",
+      responses: [noContent],
+    };
+
+    async function correctTheStoredClaim() {
+      await userEvent.click(
+        await screen.findByRole("button", { name: correctionCopy.open }),
+      );
+      await userEvent.selectOptions(
+        screen.getByLabelText(correctionCopy.form.verdict),
+        "credible",
+      );
+      await userEvent.type(
+        screen.getByLabelText(correctionCopy.form.reason),
+        "INSEE confirms it",
+      );
+      await userEvent.type(
+        screen.getByLabelText(correctionCopy.form.source),
+        "https://insee.fr/x",
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: correctionCopy.form.save }),
+      );
+    }
+
+    const factChecks = () =>
+      within(screen.getByRole("region", { name: fr.app.panel.factChecks }));
+
+    test("an admin corrects a verdict, sees it on screen, then withdraws it", async () => {
+      renderAs("admin", [
+        analysisRoute(
+          "vid-1",
+          analysisWith("disputed"),
+          { ...analysisWith("disputed", humanResult), corrections: [storedCorrection] },
+          analysisWith("disputed"),
+        ),
+        putCorrectionRoute,
+        {
+          match: (url, init) =>
+            url.endsWith(`${videoUrl}/corrections/key-1`) && init?.method === "DELETE",
+          responses: [noContent],
+        },
+      ]);
+
+      await correctTheStoredClaim();
+
+      expect(
+        await factChecks().findByText(fr.app.claims.sources.human),
+      ).toBeInTheDocument();
+      expect(
+        factChecks().getByText(/Verdict initial de l'IA : Contesté/),
+      ).toBeInTheDocument();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: /Retirer la correction/ }),
+      );
+      await waitFor(() =>
+        expect(
+          factChecks().queryByText(fr.app.claims.sources.human),
+        ).not.toBeInTheDocument(),
+      );
+      expect(
+        factChecks().getByText(fr.app.claims.verdicts.disputed),
+      ).toBeInTheDocument();
+    });
+
+    test("an admin can correct an unverifiable claim", async () => {
+      renderAs("admin", [analysisRoute("vid-1", analysisWith("unverifiable"))]);
+
+      await screen.findByText("the stored transcript line");
+      expect(
+        factChecks().getByRole("button", { name: correctionCopy.open }),
+      ).toBeInTheDocument();
+    });
+
+    test("a guest is not shown an undecided claim among the results", async () => {
+      renderAs("guest", [analysisRoute("vid-1", analysisWith("unverifiable"))]);
+
+      await screen.findByText("the stored transcript line");
+      expect(
+        factChecks().getByText(fr.app.factChecks.empty),
+      ).toBeInTheDocument();
+    });
+
+    test("nothing can be corrected while a new analysis is running", async () => {
+      renderAs("admin", [
+        analysisRoute("vid-1", analysisWith("disputed"), {
+          analysis_status: "analysing",
+          analysis_runs: 2,
+          analysis_progress_ms: 0,
+        }),
+        putCorrectionRoute,
+      ]);
+      await correctTheStoredClaim();
+
+      // The reload finds that another admin started a new analysis.
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("region", { name: correctionCopy.panel.heading }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(
+        screen.queryByRole("button", { name: correctionCopy.open }),
+      ).not.toBeInTheDocument();
+      expect(
+        factChecks().getByText(fr.app.claims.verdicts.disputed),
+      ).toBeInTheDocument();
+    });
+
+    test("a guest reads the corrected verdict without any correction control", async () => {
+      renderAs("guest", [
+        analysisRoute("vid-1", analysisWith("disputed", humanResult)),
+      ]);
+
+      expect(
+        await screen.findByText(fr.app.claims.sources.human),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: correctionCopy.open }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("region", { name: correctionCopy.panel.heading }),
+      ).not.toBeInTheDocument();
+    });
+  });
 });

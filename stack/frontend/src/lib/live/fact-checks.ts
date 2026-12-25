@@ -6,8 +6,7 @@
 // statement into atomic claims and contributes one entry per verified claim,
 // since a verify-path statement is never resolved at the statement level.
 import type { SegmentMatch } from "@/lib/fact-check/api";
-import type { LiveClaim } from "./claims";
-import type { ClaimVerdict } from "./frames";
+import { isTerminalClaimStatus, type LiveClaim } from "./claims";
 import { isScored, type LiveStatement } from "./statements";
 
 // FactCheckEntry is one resolved verdict, decoupled from its statement row but
@@ -34,32 +33,31 @@ export type FactCheckEntry =
     };
 
 // deriveFactChecks flattens resolved verdicts into per-entry rows, in the
-// statements' existing start order. The section shows only concrete results: a
-// verify-path claim verdict of credible or disputed, or a curated match that
-// took a stance (corroborates or contradicts). An unverifiable claim, an
-// "unclear" curated match, and a verdict-less evidence match are all dropped
-// here - they remain visible only in the inline per-statement view, which this
-// derivation does not touch.
+// statements' existing start order. What it leaves out stays visible in the
+// inline per-statement view. Of a statement's claims, it lists:
+//  - those the pipeline found credible or disputed;
+//  - those a human corrected, whatever the verdict, so every viewer can read the
+//    human's reason;
+//  - with includeUndecidedClaims, also those the pipeline finished without
+//    deciding (unverifiable, shed to capacity, errored), so an admin can correct
+//    them.
 //
-// On the verify path a statement fans into atomic claims (read through
-// claimsFor); each verified claim with a concrete verdict becomes an entry, and
-// the statement's own status - which the verify path never resolves past
-// "analysing" - is ignored. A statement with no claims falls back to the legacy
-// path: the isScored guard keeps a skipped or errored statement out of the list
-// even if it somehow arrives with matches, so a row the subtitle marks "Not
-// checked" can never also show a verdict here. Claims that are still pending,
-// shed to capacity, or errored contribute nothing: they carry no verdict and
-// stay visible only as the inline per-claim status.
+// A statement with no claims falls back to the legacy path: a scored statement
+// lists its curated matches that took a stance (corroborates or contradicts).
 export function deriveFactChecks(
   statements: readonly LiveStatement[],
   claimsFor?: (statementId: string) => LiveClaim[],
+  { includeUndecidedClaims = false }: { includeUndecidedClaims?: boolean } = {},
 ): FactCheckEntry[] {
   const entries: FactCheckEntry[] = [];
   for (const statement of statements) {
     const claims = claimsFor?.(statement.id) ?? [];
     if (claims.length > 0) {
       for (const claim of claims) {
-        if (claim.status !== "verified" || !isConcreteClaimVerdict(claim.verdict)) {
+        const isListed = includeUndecidedClaims
+          ? isTerminalClaimStatus(claim.status)
+          : isDecided(claim);
+        if (!isListed) {
           continue;
         }
         entries.push({
@@ -93,12 +91,16 @@ export function deriveFactChecks(
   return entries;
 }
 
-// isConcreteClaimVerdict gates the verify path: only a credible or disputed
-// verdict is a concrete result. An unverifiable verdict, or a verified frame
-// that arrived with no verdict at all, carries no concrete result and is left to
-// the inline per-claim view.
-function isConcreteClaimVerdict(verdict: ClaimVerdict | undefined): boolean {
-  return verdict === "credible" || verdict === "disputed";
+// isDecided gates the verify path: the pipeline found the claim credible or
+// disputed, or a human gave it a verdict of any kind.
+function isDecided(claim: LiveClaim): boolean {
+  if (claim.source === "human") {
+    return true;
+  }
+  return (
+    claim.status === "verified" &&
+    (claim.verdict === "credible" || claim.verdict === "disputed")
+  );
 }
 
 // isConcreteMatch gates the legacy curated path with the same intent: only a

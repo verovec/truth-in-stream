@@ -116,10 +116,11 @@ backoffice; videos that are not pre-analysed keep the live flow (see
 
 A pre-analysed video also becomes a report. Its diarized voices are named from the transcript
 itself, with the evidence shown and an operator able to correct any of them
-([speaker naming](docs/speaker-naming.md)). A **recap** page then presents the analysis as a
-cover, a per-speaker table and one sheet per main speaker with the disputed and the credible
-statements and their sources, stating how many statements could not be verified, and exports as
-a PDF in one press ([recap](docs/recap.md)).
+([speaker naming](docs/speaker-naming.md)). An operator can also correct a verdict, with a
+reason and a source ([claim correction](docs/claim-correction.md)). A **recap** page then
+presents the analysis as a cover, a per-speaker table and one sheet per main speaker with the
+disputed and the credible statements and their sources, stating how many statements could not be
+verified, and exports as a PDF in one press ([recap](docs/recap.md)).
 
 ## Surfaces
 
@@ -160,7 +161,7 @@ Slack; see [Infrastructure -> Observability](docs/infrastructure.md#observabilit
 | Infrastructure and operations (AWS edge, deploy, backups, observability) | [`docs/infrastructure.md`](docs/infrastructure.md) |
 | Ingestion pipeline (local + cloud, diagrams, consistency) | [`docs/ingestion-pipeline.md`](docs/ingestion-pipeline.md) |
 | Fact-check evidence sources | [`docs/fact-check-sources.md`](docs/fact-check-sources.md) |
-| Video pre-analysis, speaker naming and the recap report | [`docs/video-preanalysis.md`](docs/video-preanalysis.md), [`docs/speaker-naming.md`](docs/speaker-naming.md), [`docs/recap.md`](docs/recap.md) |
+| Video pre-analysis, speaker naming, claim correction and the recap report | [`docs/video-preanalysis.md`](docs/video-preanalysis.md), [`docs/speaker-naming.md`](docs/speaker-naming.md), [`docs/claim-correction.md`](docs/claim-correction.md), [`docs/recap.md`](docs/recap.md) |
 | Always-on rules and engineering standards | [`CLAUDE.md`](CLAUDE.md) |
 | Everything else | [`docs/`](docs/README.md) |
 

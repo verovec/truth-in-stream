@@ -94,6 +94,12 @@ type LiveEvent struct {
 	SpeakerTally *SpeakerTally
 }
 
+// IsHuman reports whether a human gave this verdict in place of the pipeline. It
+// then has no confidence score, since a human gives none.
+func (e LiveEvent) IsHuman() bool {
+	return e.Source == SourceHuman
+}
+
 // defaultLiveConcurrency bounds in-flight unit analyses. Subtitles emit in order
 // regardless; this caps how many verdicts compute at once so a burst of speech
 // cannot spawn unbounded work.

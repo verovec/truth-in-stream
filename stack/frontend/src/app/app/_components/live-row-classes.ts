@@ -13,3 +13,6 @@ export const LIVE_ROW_EMPHASIZED_CLASS =
 // Callers add layout utilities (min-w-0, break-words, text size) as needed.
 export const SOURCE_LINK_CLASS =
   "font-medium text-bleu underline decoration-bleu/30 underline-offset-2 hover:decoration-bleu dark:text-sky-300 dark:decoration-sky-300/40 dark:hover:decoration-sky-300";
+
+export const SMALL_BUTTON_CLASS =
+  "rounded-md border border-black/10 bg-white px-2.5 py-1 text-xs font-medium text-ink/80 hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bleu-flag dark:border-white/15 dark:bg-white/5 dark:text-paper/80 dark:hover:bg-white/10 dark:focus-visible:outline-paper/60";

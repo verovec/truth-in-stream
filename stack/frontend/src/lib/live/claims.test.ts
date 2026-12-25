@@ -294,4 +294,43 @@ describe("claims store", () => {
     expect(pruned.members.has("u0")).toBe(false);
     expect(pruned.members.get("u5")).toEqual(["u5", "u6"]);
   });
+
+  test("a human correction remembers the pipeline verdict it replaces", () => {
+    let state = applyClaimsFrame(
+      emptyClaims(),
+      claimsFrame("u0", ["u0-0", "a claim"]),
+    );
+    state = applyClaimResultFrame(
+      state,
+      result("u0", "u0-0", "verified", {
+        source: "verified",
+        verdict: "disputed",
+        rationale: "no source found",
+      }),
+    );
+    expect(claimsForUnit(state, "u0")[0].pipelineVerdict).toBeUndefined();
+
+    state = applyClaimResultFrame(
+      state,
+      result("u0", "u0-0", "verified", {
+        source: "human",
+        verdict: "credible",
+        rationale: "INSEE confirms it",
+      }),
+    );
+    expect(claimsForUnit(state, "u0")[0]).toMatchObject({
+      source: "human",
+      verdict: "credible",
+      rationale: "INSEE confirms it",
+      pipelineVerdict: { verdict: "disputed", rationale: "no source found" },
+    });
+  });
+
+  test("a corrected claim the pipeline never settled has no pipeline verdict", () => {
+    const state = [
+      result("u0", "u0-0", "error"),
+      result("u0", "u0-0", "verified", { source: "human", verdict: "credible" }),
+    ].reduce(applyClaimResultFrame, emptyClaims());
+    expect(claimsForUnit(state, "u0")[0].pipelineVerdict).toBeUndefined();
+  });
 });

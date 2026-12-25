@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useLiveAnalysisSelector } from "@/components/live/live-analysis-provider";
+import type { CorrectClaim } from "@/hooks/use-claim-corrections";
 import {
   type SeparatorProps,
   useVerticalSplit,
@@ -51,8 +52,10 @@ function NO_HIGHLIGHTS_FOR(): readonly ClaimHighlight[] {
 // sit frozen at 0:00.
 export function LiveFactCheckPanel({
   showClock = true,
+  onCorrectClaim,
 }: {
   showClock?: boolean;
+  onCorrectClaim?: CorrectClaim;
 } = {}) {
   const statements = useLiveAnalysisSelector(
     (snapshot) => snapshot?.statements ?? EMPTY,
@@ -90,6 +93,8 @@ export function LiveFactCheckPanel({
       setSelection((prev) => ({ id: statementId, tick: (prev?.tick ?? 0) + 1 })),
     [],
   );
+  // An admin can correct every claim, including those left undecided.
+  const includeUndecidedClaims = onCorrectClaim !== undefined;
   // Derived from the same statements and claims that drive the subtitles, so the
   // two can never disagree. On the verify path the verdicts live in the claims
   // store (statements stay "analysing"), so the list must read claimsFor to fill
@@ -98,8 +103,8 @@ export function LiveFactCheckPanel({
   // interim caption updating on every spoken word does not re-derive or re-render
   // the memoized fact-check list.
   const entries = useMemo(
-    () => deriveFactChecks(statements, claimsFor),
-    [statements, claimsFor],
+    () => deriveFactChecks(statements, claimsFor, { includeUndecidedClaims }),
+    [statements, claimsFor, includeUndecidedClaims],
   );
 
   const { t } = useAppI18n();
@@ -182,6 +187,7 @@ export function LiveFactCheckPanel({
             entries={entries}
             selectedStatementId={selection?.id ?? null}
             onSelect={selectStatement}
+            onCorrectClaim={onCorrectClaim}
           />
         </section>
       </div>

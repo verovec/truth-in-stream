@@ -158,6 +158,20 @@ describe("RecapDocument", () => {
     });
   });
 
+  test("a statement a human corrected says so", async () => {
+    const { pages } = await renderRecap(
+      debateRecap({
+        speakers: [
+          recapSpeaker({
+            disputed: [statement({ corrected: true })],
+            credible: [statement({ claimId: "c2", verdict: "credible" })],
+          }),
+        ],
+      }),
+    );
+    expect(pages[2].text.match(/Corrigé par un humain/g)).toHaveLength(1);
+  });
+
   test("source links are real links and the brand typefaces are embedded", async () => {
     const { pages, raw } = await renderRecap(referenceRecap());
 

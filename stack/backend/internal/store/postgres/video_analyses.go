@@ -156,9 +156,10 @@ func (s *Store) RecoverInterruptedVideoAnalyses(ctx context.Context) ([]string, 
 	return recovered, nil
 }
 
-// GetVideoAnalysis returns the stored analysis for the video. An unparseable
-// id, like a missing row, maps to domain.ErrVideoAnalysisNotFound: neither can
-// name a stored analysis.
+// GetVideoAnalysis returns the stored analysis for the video with its human
+// corrections. An unparseable id, like a missing row, maps to
+// domain.ErrVideoAnalysisNotFound: neither can name a stored analysis.
+// Unreadable corrections fail the whole read.
 func (s *Store) GetVideoAnalysis(ctx context.Context, videoID string) (domain.VideoAnalysis, error) {
 	uid, err := uuid.Parse(videoID)
 	if err != nil {
@@ -171,7 +172,12 @@ func (s *Store) GetVideoAnalysis(ctx context.Context, videoID string) (domain.Vi
 	if err != nil {
 		return domain.VideoAnalysis{}, fmt.Errorf("postgres: get video analysis %s: %w", videoID, err)
 	}
-	return videoAnalysisFromRow(row), nil
+	analysis := videoAnalysisFromRow(row)
+	analysis.Corrections, err = s.listClaimCorrections(ctx, uid)
+	if err != nil {
+		return domain.VideoAnalysis{}, err
+	}
+	return analysis, nil
 }
 
 // videoAnalysisFromRow maps a generated row to the domain type. Events and

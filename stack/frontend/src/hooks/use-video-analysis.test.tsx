@@ -24,6 +24,7 @@ function analysis(overrides: Partial<VideoAnalysis> = {}): VideoAnalysis {
     counters: null,
     frames: [FRAME],
     speakers: [],
+    corrections: [],
     ...overrides,
   };
 }
@@ -93,7 +94,7 @@ describe("useVideoAnalysis", () => {
     expect(loadAnalysis).not.toHaveBeenCalled();
   });
 
-  test("marks the load failed when a complete video's analysis cannot be fetched, and retryLoad re-fetches", async () => {
+  test("marks the load failed when a complete video's analysis cannot be fetched, and reload re-fetches", async () => {
     const loadAnalysis = vi
       .fn<(id: string) => Promise<VideoAnalysis>>()
       .mockRejectedValueOnce(new ApiError("internal error", 500))
@@ -106,9 +107,70 @@ describe("useVideoAnalysis", () => {
     await waitFor(() => expect(h.result.current.loadFailed).toBe(true));
     expect(h.result.current.frames).toBeNull();
 
-    act(() => h.result.current.retryLoad());
+    act(() => h.result.current.reload());
     await waitFor(() => expect(h.result.current.frames).toEqual([FRAME]));
     expect(h.result.current.loadFailed).toBe(false);
+  });
+
+  test("carries the human corrections until another video is selected", async () => {
+    const correction = {
+      claimKey: "key-1",
+      claimText: "a claim",
+      verdict: "credible" as const,
+      reason: "INSEE confirms it",
+      sourceUrl: "https://insee.fr/x",
+      applied: true,
+    };
+    const loadAnalysis = vi.fn(async (id: string) =>
+      id === "vid-1"
+        ? analysis({ corrections: [correction] })
+        : analysis({ analysisStatus: "analysing", frames: null }),
+    );
+    const h = harness({
+      video: { id: "vid-1", analysisStatus: "complete" },
+      loadAnalysis,
+    });
+    await waitFor(() => expect(h.result.current.corrections).toEqual([correction]));
+
+    h.rerender({ video: { id: "vid-2", analysisStatus: "none" } });
+    expect(h.result.current.corrections).toEqual([]);
+  });
+
+  test("reload replaces the frames on screen without blanking them", async () => {
+    const corrected: LiveFrame = { ...FRAME, text: "corrected" };
+    const loadAnalysis = vi
+      .fn<(id: string) => Promise<VideoAnalysis>>()
+      .mockResolvedValueOnce(analysis())
+      .mockResolvedValueOnce(analysis({ frames: [corrected] }));
+    const h = harness({
+      video: { id: "vid-1", analysisStatus: "complete" },
+      loadAnalysis,
+    });
+    await waitFor(() => expect(h.result.current.frames).toEqual([FRAME]));
+
+    act(() => h.result.current.reload());
+    expect(h.result.current.frames).toEqual([FRAME]);
+    await waitFor(() => expect(h.result.current.frames).toEqual([corrected]));
+    expect(loadAnalysis).toHaveBeenCalledTimes(2);
+  });
+
+  test("a reload asked for as the previous one lands still fetches", async () => {
+    const loads: ((loaded: VideoAnalysis) => void)[] = [];
+    const loadAnalysis = vi.fn(
+      () => new Promise<VideoAnalysis>((resolve) => loads.push(resolve)),
+    );
+    const h = harness({
+      video: { id: "vid-1", analysisStatus: "complete" },
+      loadAnalysis,
+    });
+
+    await act(async () => {
+      loads[0](analysis());
+      await Promise.resolve();
+      h.result.current.reload();
+    });
+
+    expect(loadAnalysis).toHaveBeenCalledTimes(2);
   });
 
   test("marks the load failed when a complete response carries no frames", async () => {

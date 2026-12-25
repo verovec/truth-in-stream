@@ -373,6 +373,25 @@ func TestBuildRecapQuotesAndTimesAClaimWithinItsUnit(t *testing.T) {
 	}
 }
 
+func TestBuildRecapNamesAUnitThatOpensOnAnUnlabelledSegment(t *testing.T) {
+	t.Parallel()
+	opening := recapSubtitle("", 0, 2, "Alors.")
+	opening.ID = "s1"
+	sentence := recapSubtitle("A", 2, 10, "La dette a doublé.")
+	sentence.ID = "s2"
+	events := []LiveEvent{
+		opening,
+		sentence,
+		{Kind: LiveEventClaims, ID: "s1", SegmentIDs: []string{"s1", "s2"}, Segment: opening.Segment, Claims: []AtomicClaim{{ClaimID: "debt"}}},
+		recapVerdict("debt", VerdictDisputed, sourceINSEE),
+	}
+
+	disputed := recapSpeaker(t, BuildRecap(domain.Video{ID: "v1"}, events, nil), "A").Disputed
+	if len(disputed) != 1 {
+		t.Errorf("speaker A has %d disputed claims, want 1", len(disputed))
+	}
+}
+
 type fakeRecapSpeakers struct {
 	speakers []domain.VideoSpeaker
 	err      error

@@ -50,6 +50,7 @@ type Querier interface {
 	// The retention sweep: rows older than the cutoff age out; the occurred_at
 	// index serves the range delete.
 	DeleteClaimChecksBefore(ctx context.Context, occurredAt pgtype.Timestamptz) (int64, error)
+	DeleteClaimCorrection(ctx context.Context, arg DeleteClaimCorrectionParams) error
 	// Sentences and claims go with the document via ON DELETE CASCADE.
 	DeleteDocument(ctx context.Context, id uuid.UUID) (int64, error)
 	// Remove one sentence's prior claims just before its fresh results are written,
@@ -132,6 +133,7 @@ type Querier interface {
 	// Dataset builds and tests read recent rows oldest-first; the occurred_at
 	// index serves the range scan.
 	ListClaimChecksSince(ctx context.Context, occurredAt pgtype.Timestamptz) ([]ListClaimChecksSinceRow, error)
+	ListClaimCorrections(ctx context.Context, videoID uuid.UUID) ([]ClaimCorrection, error)
 	// ordinal, not created_at, carries insertion order: an analysis run writes its
 	// claims in one transaction, so their created_at values are identical.
 	ListDocumentClaims(ctx context.Context, documentID uuid.UUID) ([]ListDocumentClaimsRow, error)
@@ -197,6 +199,8 @@ type Querier interface {
 	// is currently failed, so two concurrent re-submissions cannot both re-download.
 	// The guard returns no row (and thus no claim) when the record is not failed.
 	RetryFailedVideo(ctx context.Context, id uuid.UUID) (Video, error)
+	// One correction per claim: correcting it again replaces the previous one.
+	SaveClaimCorrection(ctx context.Context, arg SaveClaimCorrectionParams) error
 	// Named arg query_embedding is referenced twice but sqlc collapses it to a
 	// single parameter, so the HNSW index still drives the ORDER BY (no repeated
 	// positional-parameter mis-numbering).

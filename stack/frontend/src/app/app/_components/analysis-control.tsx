@@ -61,7 +61,7 @@ export function AnalysisControl({
           <p role="alert" className="text-xs text-rouge dark:text-rose-300">
             {t.analysis.loadError}
           </p>
-          <SecondaryButton onClick={track.retryLoad}>
+          <SecondaryButton onClick={track.reload}>
             {t.analysis.reload}
           </SecondaryButton>
         </ControlRow>

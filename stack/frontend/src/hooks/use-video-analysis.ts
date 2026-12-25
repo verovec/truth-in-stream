@@ -9,11 +9,13 @@ import {
   type VideoAnalysis,
   type VideoAnalysisStatus,
 } from "@/lib/video/analysis";
+import type { ListedCorrection } from "@/lib/video/corrections";
 import type { VideoSpeaker } from "@/lib/video/speakers";
 
 // NO_SPEAKERS is the stable empty mapping, so an unnamed video never hands a
 // fresh array identity to consumers on every render.
 const NO_SPEAKERS: VideoSpeaker[] = [];
+const NO_CORRECTIONS: ListedCorrection[] = [];
 
 // DEFAULT_POLL_MS is the cadence the player re-checks a running pre-analysis,
 // matching the documents pattern: the run is server-driven and persisted, so
@@ -53,6 +55,9 @@ export type VideoAnalysisTrack = {
   // The names of the stored session's diarized speakers, as fetched with the
   // frames; empty until then or when the naming step has not run.
   speakers: VideoSpeaker[];
+  // The human corrections of the stored session, as fetched with the frames that
+  // include them; empty for anyone but an admin.
+  corrections: ListedCorrection[];
   // True once this session has watched a run complete. The speakers delivered
   // with that completing response predate the naming step, which only starts
   // after the analysis is stored, so a consumer must keep looking for them.
@@ -63,7 +68,9 @@ export type VideoAnalysisTrack = {
   starting: boolean;
   startError: StartAnalysisError | null;
   start: () => void;
-  retryLoad: () => void;
+  // Fetches the stored result again, after a failed load or once the result
+  // changed on the backend. Frames already on screen stay until it answers.
+  reload: () => void;
 };
 
 function classifyStartError(err: unknown): StartAnalysisError {
@@ -110,6 +117,7 @@ export function useVideoAnalysis({
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [frames, setFrames] = useState<LiveFrame[] | null>(null);
   const [speakers, setSpeakers] = useState<VideoSpeaker[]>(NO_SPEAKERS);
+  const [corrections, setCorrections] = useState(NO_CORRECTIONS);
   const [completedWhileWatching, setCompletedWhileWatching] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -129,6 +137,7 @@ export function useVideoAnalysis({
     setAnalysisError(null);
     setFrames(null);
     setSpeakers(NO_SPEAKERS);
+    setCorrections(NO_CORRECTIONS);
     setCompletedWhileWatching(false);
     setLoadFailed(false);
     setStarting(false);
@@ -153,6 +162,8 @@ export function useVideoAnalysis({
   useEffect(() => {
     hasFramesRef.current = frames !== null;
   }, [frames]);
+  // loadedNonceRef is the reload the frames on screen come from.
+  const loadedNonceRef = useRef(loadNonce);
 
   useEffect(() => {
     if (videoId === null || status === null) {
@@ -169,8 +180,10 @@ export function useVideoAnalysis({
         setAnalysisError(analysis.analysisError);
       }
       if (analysis.frames !== null) {
+        loadedNonceRef.current = loadNonce;
         setFrames(analysis.frames);
         setSpeakers(analysis.speakers);
+        setCorrections(analysis.corrections);
         setLoadFailed(false);
       }
       if (analysis.analysisStatus !== status) {
@@ -238,10 +251,12 @@ export function useVideoAnalysis({
       }
     };
 
+    const framesAreCurrent =
+      hasFramesRef.current && loadedNonceRef.current === loadNonce;
     if (status === "analysing") {
       void poll();
     } else if (
-      (status === "complete" && !hasFramesRef.current) ||
+      (status === "complete" && !framesAreCurrent) ||
       (status === "failed" && analysisError === null)
     ) {
       // complete: fetch the stored frames for hydration (skipped when a
@@ -308,7 +323,7 @@ export function useVideoAnalysis({
     })();
   }, []);
 
-  const retryLoad = useCallback(() => {
+  const reload = useCallback(() => {
     setLoadFailed(false);
     setLoadNonce((nonce) => nonce + 1);
   }, []);
@@ -318,11 +333,12 @@ export function useVideoAnalysis({
     analysisError,
     frames,
     speakers,
+    corrections,
     completedWhileWatching,
     loadFailed,
     starting,
     startError,
     start,
-    retryLoad,
+    reload,
   };
 }

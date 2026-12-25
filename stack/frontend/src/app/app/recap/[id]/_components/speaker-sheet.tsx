@@ -126,6 +126,7 @@ function StatementItem({ statement }: { statement: RecapStatement }) {
         <span className="font-semibold">
           {verdicts[statement.verdict] ?? statement.verdict}
         </span>
+        {statement.corrected ? <span>{copy.corrected}</span> : null}
         {statement.flags.length > 0 ? (
           <ul aria-label={copy.flags} className="flex flex-wrap gap-1">
             {statement.flags.map((flag) => (

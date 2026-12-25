@@ -534,6 +534,7 @@ function Block({
   const meta = [
     formatTime(statement.at),
     verdicts[statement.verdict] ?? statement.verdict,
+    ...(statement.corrected ? [copy.corrected] : []),
     ...statement.flags.map((flag) => flags[flag] ?? flag),
   ].join("  ·  ");
   return (
